@@ -60,6 +60,10 @@ export interface ActiveSession {
   calibrating: string[]
   /** Last between-set adjustment message, shown on the rest screen. */
   notice?: string
+  /** History depth of the screen the workout was started from, to return there when done. */
+  startIdx?: number
+  /** All steps done or ended early; the summary is showing. */
+  finished?: boolean
 }
 
 const KEY = 'active-session'

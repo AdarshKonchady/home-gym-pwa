@@ -5,11 +5,13 @@ import { planSets } from '../domain/timefit'
 import type { Settings } from '../domain/types'
 import { fmtClock } from '../lib/device'
 import { IconClose } from './Icons'
+import { goBack } from '../lib/router'
 import { describeFit, setTodaysMinutes, todaysDay, todaysMinutes, usePlan, useToday } from './plan'
 
 const tagClass: Record<string, string> = { Kept: '', Trimmed: 'trimmed', Superset: 'superset', Moved: 'moved', Added: 'added', 'Longer rest': 'longer' }
 
-export function TimePicker({ settings, onClose }: { settings: Settings; onClose: () => void }) {
+export function TimePicker({ settings }: { settings: Settings }) {
+  const onClose = () => goBack('/')
   const dayId = useToday()?.dayId ?? todaysDay().dayId
   const [min, setMin] = useState(() => todaysMinutes(settings.defaultMinutes))
   const plan = usePlan(dayId, min, settings.care)

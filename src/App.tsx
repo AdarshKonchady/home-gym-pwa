@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { db, DEFAULT_SETTINGS, loadSettings, requestPersistence } from './db'
 import { hasExercise, registerCustomExercises } from './domain/exercises'
-import { setProgramOverrides, type ProgramOverrides } from './domain/program'
-import type { Exercise } from './domain/types'
+import { day, setProgramOverrides, type ProgramOverrides } from './domain/program'
+import type { Exercise, Settings } from './domain/types'
+import { fmtClock, useNow } from './lib/device'
+import { historyIdx, match, navigate, useLocation } from './lib/router'
 import { setVoiceEnabled } from './lib/voice'
-import type { Settings } from './domain/types'
 import { loadActive, saveActive, type ActiveSession } from './session'
+import { DayEditor, type EditorView } from './ui/DayEditor'
 import { IconGear, IconProgram, IconProgress, IconToday } from './ui/Icons'
 import { Player } from './ui/Player'
 import { Program } from './ui/Program'
@@ -14,9 +16,47 @@ import { Progress } from './ui/Progress'
 import { SetupScreen } from './ui/Setup'
 import { TimePicker } from './ui/TimePicker'
 import { Today } from './ui/Today'
-import { DayEditor } from './ui/DayEditor'
 
-type Tab = 'today' | 'program' | 'progress' | 'gear'
+const TABS = [
+  { path: '/', label: 'Today', icon: <IconToday /> },
+  { path: '/program', label: 'Program', icon: <IconProgram /> },
+  { path: '/progress', label: 'Progress', icon: <IconProgress /> },
+  { path: '/gear', label: 'Gear', icon: <IconGear /> },
+] as const
+
+function Redirect({ to }: { to: string }) {
+  useEffect(() => { navigate(to, { replace: true }) }, [to])
+  return null
+}
+
+function ResumeBar({ a }: { a: ActiveSession }) {
+  const now = useNow(1000)
+  return (
+    <button className="resume-bar" onClick={() => navigate('/workout')}>
+      <span className="dot" aria-hidden="true" />
+      <span style={{ flex: 1, textAlign: 'left' }}>
+        <span style={{ display: 'block', fontWeight: 700 }}>{a.finished ? 'Workout finished' : 'Workout in progress'}</span>
+        <span className="small" style={{ opacity: 0.8 }}>{day(a.plan.dayId).name} · {fmtClock((now - a.startedAt) / 1000)}</span>
+      </span>
+      <span style={{ fontWeight: 700 }}>{a.finished ? 'View' : 'Resume'} ›</span>
+    </button>
+  )
+}
+
+/** Screen titles for the browser/tab switcher and screen readers. */
+function titleFor(path: string): string {
+  if (path === '/') return 'Today'
+  if (path === '/today/time') return 'Session length'
+  if (path === '/today/moves') return "Today's moves"
+  if (path === '/program') return 'Program'
+  if (path.startsWith('/program/')) return 'Edit day'
+  if (path === '/progress') return 'Progress'
+  if (path === '/gear' || path === '/setup') return 'Gear'
+  if (path === '/workout/moves') return 'Workout · moves'
+  if (path === '/workout/done') return 'Workout complete'
+  if (path.startsWith('/workout')) return 'Workout'
+  return 'Home Gym'
+}
 
 export default function App() {
   const settings = useLiveQuery(loadSettings, [])
@@ -24,14 +64,26 @@ export default function App() {
     const [ex, prog] = await db.kv.bulkGet(['customExercises', 'program'])
     return { exercises: (ex?.value as Exercise[]) ?? [], program: (prog?.value as ProgramOverrides) ?? {} }
   }, [])
-  const [tab, setTab] = useState<Tab>('today')
-  const [picker, setPicker] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
   const [active, setActive] = useState<ActiveSession | null>(() => loadActive())
+  const { path, query } = useLocation()
+  const first = useRef(true)
 
   useEffect(() => { saveActive(active) }, [active])
   useEffect(() => { void requestPersistence() }, [])
   useEffect(() => { setVoiceEnabled(!!settings?.voice) }, [settings?.voice])
+  // reopening the app mid-workout drops you back into it (Today stays underneath for the back button)
+  useEffect(() => {
+    if (loadActive() && !loadActive()?.finished && location.pathname === '/') navigate('/workout')
+  }, [])
+  // titles + move focus to the new screen's heading so screen readers announce it
+  useEffect(() => {
+    document.title = `${titleFor(path)} · Home Gym`
+    if (first.current) { first.current = false; return }
+    requestAnimationFrame(() => {
+      const h = document.querySelector<HTMLElement>('main h1')
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
+    })
+  }, [path])
 
   if (!settings || !custom) return <div className="app" aria-busy="true" />
   // user edits are module-level registries read by the domain layer; refresh them before rendering
@@ -39,23 +91,54 @@ export default function App() {
   setProgramOverrides(custom.program, hasExercise)
   const s: Settings = settings ?? DEFAULT_SETTINGS
 
+  const startWorkout = (a: ActiveSession) => {
+    setActive({ ...a, startIdx: historyIdx() })
+    navigate('/workout')
+  }
+
   if (!s.setupDone) return <div className="app"><SetupScreen settings={s} firstRun /></div>
-  if (active) return <div className="app"><Player active={active} setActive={setActive} settings={s} /></div>
-  if (picker) return <div className="app"><TimePicker settings={s} onClose={() => setPicker(false)} /></div>
-  if (editing) return <div className="app"><DayEditor dayId={editing} settings={s} overrides={custom.program} customExercises={custom.exercises} onClose={() => setEditing(null)} /></div>
+  if (path === '/setup') return <Redirect to="/" />
+
+  // ---- workout
+  if (path.startsWith('/workout')) {
+    if (!active) return <Redirect to="/" />
+    const view = path === '/workout/moves' ? 'moves' : path === '/workout/done' || active.finished ? 'done' : 'run'
+    return <div className="app"><Player active={active} setActive={setActive} settings={s} view={view} sheet={query.get('sheet')} focus={query.get('focus')} /></div>
+  }
+
+  // ---- full-screen sub-screens
+  const edit = match('/program/:day/edit', path) ?? match('/program/:day/edit/:sub', path) ?? match('/program/:day/edit/pick/:i', path)
+  if (edit) {
+    let view: EditorView = { kind: 'list' }
+    if (path.endsWith('/add')) view = { kind: 'add' }
+    else if (path.endsWith('/new-exercise')) view = { kind: 'new', for: query.get('for') ?? 'add' }
+    else if (edit.i != null) view = { kind: 'pick', index: Number(edit.i) }
+    try { day(edit.day) } catch { return <Redirect to="/program" /> }
+    return <div className="app"><DayEditor key={edit.day} dayId={edit.day} view={view} overrides={custom.program} customExercises={custom.exercises} /></div>
+  }
+  if (path === '/today/time') return <div className="app"><TimePicker settings={s} /></div>
+  if (path === '/today/moves') return <div className="app"><Today settings={s} active={active} onStart={startWorkout} view="moves" focus={query.get('focus')} /></div>
+
+  // ---- tabs
+  const tab = TABS.find((t) => t.path === path)
+  if (!tab) return <Redirect to="/" />
+  let screen: ReactNode
+  if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" />
+  else if (path === '/program') screen = <Program />
+  else if (path === '/progress') screen = <Progress settings={s} />
+  else screen = <SetupScreen settings={s} />
 
   return (
     <div className="app">
-      {tab === 'today' && <Today settings={s} onPickTime={() => setPicker(true)} onStart={setActive} />}
-      {tab === 'program' && <Program onPick={() => setTab('today')} onEdit={setEditing} />}
-      {tab === 'progress' && <Progress settings={s} />}
-      {tab === 'gear' && <SetupScreen settings={s} />}
-      <nav className="tabs" aria-label="Main">
-        <button aria-current={tab === 'today' ? 'page' : undefined} onClick={() => setTab('today')}><IconToday />Today</button>
-        <button aria-current={tab === 'program' ? 'page' : undefined} onClick={() => setTab('program')}><IconProgram />Program</button>
-        <button aria-current={tab === 'progress' ? 'page' : undefined} onClick={() => setTab('progress')}><IconProgress />Progress</button>
-        <button aria-current={tab === 'gear' ? 'page' : undefined} onClick={() => setTab('gear')}><IconGear />Gear</button>
-      </nav>
+      {screen}
+      <div className="bottom-chrome">
+        {active && <ResumeBar a={active} />}
+        <nav className="tabs" aria-label="Main">
+          {TABS.map((t) => (
+            <button key={t.path} aria-current={path === t.path ? 'page' : undefined} onClick={() => path !== t.path && navigate(t.path)}>{t.icon}{t.label}</button>
+          ))}
+        </nav>
+      </div>
     </div>
   )
 }

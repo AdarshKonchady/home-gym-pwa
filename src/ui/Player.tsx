@@ -9,6 +9,7 @@ import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
 import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
 import { abandonSession, canReorder, doNext, finishSession, type ActiveSession, type Step } from '../session'
 import { IconCheck, IconClose, IconGrid, IconSwap } from './Icons'
+import { goBack, goBackTo, navigate, withQuery } from '../lib/router'
 import { MovesGrid, type MoveItem } from './MovesGrid'
 
 const saved = new Set<number>()
@@ -29,26 +30,37 @@ const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => {
   return snapLoad(ex.load, settings, (a.loads[ex.id] ?? ex.startLoad) * st.pct)
 }
 
-export function Player({ active: a, setActive, settings }: { active: ActiveSession; setActive: (a: ActiveSession | null) => void; settings: Settings }) {
-  const [finished, setFinished] = useState(false)
-  const [confirmEnd, setConfirmEnd] = useState(false)
-  const [moves, setMoves] = useState(false)
-  useWakeLock(!finished)
+export function Player({ active: a, setActive, settings, view, sheet, focus }: {
+  active: ActiveSession; setActive: (a: ActiveSession | null) => void; settings: Settings
+  view: 'run' | 'moves' | 'done'; sheet: string | null; focus: string | null
+}) {
+  useWakeLock(view !== 'done')
   const step = a.steps[a.idx]
 
+  const finish = (next: ActiveSession, replace: boolean) => {
+    setActive({ ...next, finished: true, restEndsAt: null })
+    navigate('/workout/done', { replace })
+  }
   const advance = (next: ActiveSession) => {
     const i = next.idx + 1
-    if (i >= next.steps.length) { setActive({ ...next, idx: next.steps.length - 1, restEndsAt: null }); setFinished(true); return }
+    if (i >= next.steps.length) { finish({ ...next, idx: next.steps.length - 1 }, true); return }
     const s = next.steps[i]
     setActive({ ...next, idx: i, restEndsAt: s.kind === 'rest' ? Date.now() + s.sec * 1000 : null })
   }
+  /** Leave the workout and land on the screen it was started from, without workout screens left in "back". */
+  const exit = () => {
+    const to = a.startIdx ?? 0
+    setActive(null)
+    goBackTo(to)
+  }
 
-  if (finished) return <Summary a={a} settings={settings} onDone={() => setActive(null)} />
-  if (moves) return <SessionMoves a={a} settings={settings} setActive={setActive} onClose={() => setMoves(false)} />
+  if (view === 'done') return <Summary a={a} settings={settings} onDone={exit} />
+  if (view === 'moves') return <SessionMoves a={a} settings={settings} setActive={setActive} focus={focus} />
 
+  const confirmEnd = sheet === 'end'
   return (
     <main className="screen" style={{ gap: 10 }}>
-      <Header a={a} onClose={() => setConfirmEnd(true)} onMoves={() => setMoves(true)} />
+      <Header a={a} onClose={() => navigate(withQuery('sheet', 'end'))} onMoves={() => navigate('/workout/moves')} />
       {step.kind === 'work'
         ? <Work key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} />
         : step.kind === 'warmup'
@@ -56,13 +68,13 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
           : <Rest key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} />}
       {confirmEnd && (
         <>
-          <div className="sheet-backdrop" onClick={() => setConfirmEnd(false)} />
-          <div role="dialog" aria-modal="true" aria-label="End workout" className="card" style={{ position: 'fixed', left: 16, right: 16, bottom: 24, zIndex: 30, maxWidth: 448, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="sheet-backdrop" onClick={() => goBack('/workout')} />
+          <div role="dialog" aria-modal="true" aria-label="End workout" className="card sheet" style={{ position: 'fixed', left: 16, right: 16, bottom: 24, zIndex: 30, maxWidth: 448, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <h2>End workout?</h2>
-            <div className="small muted">{a.logs.length} sets logged so far.</div>
-            <button className="btn primary" onClick={() => { setConfirmEnd(false); setFinished(true) }} disabled={a.logs.length === 0}>Finish and save</button>
-            <button className="btn danger" onClick={async () => { await abandonSession(a); setActive(null) }}>Discard workout</button>
-            <button className="btn ghost" onClick={() => setConfirmEnd(false)}>Keep going</button>
+            <div className="small muted">{a.logs.length} sets logged so far. Tip: the back button keeps the workout running in the background.</div>
+            <button className="btn primary" onClick={() => finish(a, true)} disabled={a.logs.length === 0}>Finish and save</button>
+            <button className="btn danger" onClick={async () => { await abandonSession(a); exit() }}>Discard workout</button>
+            <button className="btn ghost" onClick={() => goBack('/workout')}>Keep going</button>
           </div>
         </>
       )}
@@ -88,7 +100,8 @@ function ActionBar({ label, onClick, icon, secondary }: { label: string; onClick
   )
 }
 
-function SessionMoves({ a, settings, setActive, onClose }: { a: ActiveSession; settings: Settings; setActive: (a: ActiveSession) => void; onClose: () => void }) {
+function SessionMoves({ a, settings, setActive, focus }: { a: ActiveSession; settings: Settings; setActive: (a: ActiveSession) => void; focus: string | null }) {
+  const onClose = () => goBack('/workout')
   const reorder = canReorder(a)
   const lastWorkIdx = (b: number) => a.steps.reduce((m, s, i) => (s.kind === 'work' && s.block === b ? i : m), -1)
   const cur = nextWork(a, a.idx)?.block
@@ -97,11 +110,12 @@ function SessionMoves({ a, settings, setActive, onClose }: { a: ActiveSession; s
     const status: MoveItem['status'] = done ? 'done' : bi === cur ? 'now' : 'todo'
     return b.items.map((s) => ({
       slot: { ...s, restSec: b.restSec }, load: a.loads[s.exerciseId], status, superset: b.items.length > 1,
-      onDoNext: reorder && status === 'todo' ? () => { setActive(doNext(a, bi)); onClose() } : undefined,
+      onDoNext: reorder && status === 'todo' ? () => { setActive(doNext(a, bi)); goBack('/workout', focus != null ? 2 : 1) } : undefined,
     }))
   })
   return (
     <MovesGrid title="Today's moves" settings={settings} onClose={onClose} items={items}
+      focus={focus != null ? Number(focus) : null} onFocus={(i) => navigate(withQuery('focus', String(i)))} onUnfocus={() => goBack('/workout/moves')}
       subtitle={reorder ? 'Tap “Do next” to change the order. Main lifts are best done first.' : 'Finish this exercise’s sets to change the order.'} />
   )
 }
