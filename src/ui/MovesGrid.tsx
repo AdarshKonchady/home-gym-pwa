@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
 import type { Settings, Slot } from '../domain/types'
-import { demoFrame } from '../demo/poses'
+import { drawDemo, LOOP_MS } from '../demo/Demo'
+import { watchOf } from '../demo/anatomy'
 import { IconClose } from './Icons'
 
 export interface MoveItem {
@@ -12,8 +13,6 @@ export interface MoveItem {
   superset?: boolean
   onDoNext?: () => void
 }
-
-const LOOP_MS = 2800
 
 /** One clock drives every figure, so a grid of demos costs one animation frame loop. */
 function useLoop(): number {
@@ -59,10 +58,11 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
       {f && fx && (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <svg viewBox="0 0 480 320" role="img" aria-label={`Animated demo: ${fx.name}`} style={{ display: 'block', width: '100%', background: 'var(--demo-bg)' }}>
-            {demoFrame(fx.demo, u)}
+            {drawDemo(fx, u, true)}
           </svg>
           <div style={{ padding: '10px 14px 12px' }}>
             <div className="between"><h2>{fx.name}</h2><button className="btn ghost small" style={{ minHeight: 36 }} onClick={() => setFocus(null)}>Back to grid</button></div>
+            <div className="small row" style={{ marginTop: 6, color: '#d5dae0', gap: 8 }}><span className="demo-ring" aria-hidden="true" />{watchOf(fx).cue}</div>
             <ul className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>
               {fx.cues.map((c) => <li key={c}>{c}</li>)}
             </ul>
@@ -79,7 +79,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
             <div key={`${ex.id}-${i}`} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: it.status === 'done' ? 0.55 : 1, outline: focus === i ? '2px solid var(--accent)' : it.status === 'now' ? '2px solid rgba(200,242,90,0.6)' : undefined }}>
               <button onClick={() => (focus === i ? setFocus(null) : focus != null ? onFocus(i) : setFocus(i))} aria-label={`Show ${ex.name} larger`} style={{ padding: 0, border: 0, background: 'var(--demo-bg)', position: 'relative' }}>
                 <svg viewBox="100 20 280 280" aria-hidden="true" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1' }}>
-                  {demoFrame(ex.demo, phase)}
+                  {drawDemo(ex, phase)}
                 </svg>
                 {label && <span className={cls} style={{ position: 'absolute', left: 6, top: 6 }}>{label}</span>}
                 {it.superset && <span className="tag superset" style={{ position: 'absolute', right: 6, top: 6 }}>Superset</span>}

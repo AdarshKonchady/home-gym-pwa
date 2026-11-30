@@ -63,7 +63,7 @@ const list: Exercise[] = [
   { id: 'hammer-curl', name: 'Hammer curl', kind: 'isolation', pattern: 'arms', load: 'powerblock',
     primary: ['biceps', 'forearms'], secondary: [], startLoad: 15, demo: 'curl-ez',
     cues: ['Thumbs up the whole way', 'Elbows pinned to your sides', 'Lower 3 s'],
-    swaps: ['incline-curl', 'ez-curl'] },
+    swaps: ['incline-curl', 'ez-curl'], grip: 'neutral', watch: { joint: 'elbow', cue: 'Thumbs up, elbows pinned to your sides' } },
   // ---- lower
   { id: 'split-squat', name: 'Bulgarian split squat', kind: 'compound', pattern: 'lunge', load: 'powerblock', perSide: true,
     primary: ['quads', 'glutes'], secondary: [], startLoad: 20, demo: 'split-squat',
@@ -138,7 +138,7 @@ const list: Exercise[] = [
   { id: 'bb-row', name: 'Barbell bent-over row', kind: 'compound', pattern: 'pull', load: 'bar',
     primary: ['back'], secondary: ['biceps', 'reardelts'], startLoad: 10, demo: 'row-one-arm',
     cues: ['Hinge to about 45°, flat back', 'Pull the bar to your lower ribs', 'Lower 3 s'],
-    swaps: ['db-row', 'chest-supported-row'] },
+    swaps: ['db-row', 'chest-supported-row'], grip: 'down' },
   { id: 'bb-hip-thrust', name: 'Barbell hip thrust', kind: 'compound', pattern: 'hinge', load: 'bar',
     primary: ['glutes'], secondary: ['hamstrings'], startLoad: 10, demo: 'rdl', requires: ['bench'],
     cues: ['Upper back on the bench, bar over the hips', 'Drive through the heels', 'Squeeze 1 s at the top'],
@@ -146,7 +146,7 @@ const list: Exercise[] = [
   { id: 'bb-squat', name: 'Barbell back squat', kind: 'compound', pattern: 'squat', load: 'bar',
     primary: ['quads', 'glutes'], secondary: [], startLoad: 10, demo: 'goblet-squat', requires: ['stands'],
     cues: ['Bar on the upper back', 'Sit down between your heels', 'Knees track over the toes'],
-    swaps: ['goblet-squat', 'split-squat'] },
+    swaps: ['goblet-squat', 'split-squat'], grip: 'down' },
   // ---- forearms and fast triceps work (triceps care)
   { id: 'wrist-curl', name: 'Wrist curl', kind: 'isolation', pattern: 'arms', load: 'powerblock',
     primary: ['forearms'], secondary: [], startLoad: 15, demo: 'forearm-rotation',

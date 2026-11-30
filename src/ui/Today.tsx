@@ -6,7 +6,8 @@ import { cycleLabel } from '../domain/cycle'
 import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
 import { initialState } from '../domain/overload'
-import { CARE_PHASES, day, WEEK_LABELS } from '../domain/program'
+import { CARE_PHASES, day, isExtraDay, ROTATION, tricepsLoad, WEEK_LABELS } from '../domain/program'
+import { candidateFor, laterThisWeek, rotationFrom } from '../domain/focus'
 import { fitSession } from '../domain/timefit'
 import { planSets } from '../domain/timefit'
 import { mondayOf } from '../domain/cycle'
@@ -16,8 +17,8 @@ import { fmtClock, unlockAudio } from '../lib/device'
 import { applyMorningCheck, carePhaseSuggestion, painLog, pendingMorningCheck, startSession, type ActiveSession } from '../session'
 import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
 import { MovesGrid } from './MovesGrid'
-import { goBack, navigate, withQuery } from '../lib/router'
-import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
+import { goBack, historyIdx, navigate, withQuery } from '../lib/router'
+import { clearUndo, dayLabel, effectiveWeek, pendingUndo, switchToday, todaysMinutes, undoSwitch, useToday, usePlan, useWeekVersion, type TodayInfo } from './plan'
 
 export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number; restLabel?: string }) {
   const ex = exercise(slot.exerciseId)
@@ -26,7 +27,7 @@ export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { 
   const tip = smallPlateTip(ex.load, settings, p.load)
   return (
     <div className="card tight ex-row">
-      <div className="thumb"><Demo demo={ex.demo} still={0.35} label="" crop /></div>
+      <div className="thumb"><Demo demo={ex.demo} ex={ex} still={0.35} label="" crop /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="name">{ex.name}</div>
         <div className="sub">{slot.sets} × {slot.repMin === slot.repMax ? slot.repMin : `${slot.repMin}–${slot.repMax}`}{ex.hold ? ' s' : ''}{ex.perSide ? ' each side' : ''} · {restLabel ?? `${fmtClock(restSec)} rest`}</div>
@@ -134,7 +135,128 @@ function BackupNudge() {
   )
 }
 
-type TodayProps = { settings: Settings; active: ActiveSession | null; onStart: (a: ActiveSession) => void; view: 'list' | 'moves'; focus?: string | null }
+
+type Kind = 'upper' | 'lower' | 'arms'
+const kindOf = (id: string): Kind => (id === 'arms' ? 'arms' : day(id).group)
+
+/** Upper | Legs | Arms: switch today's workout in one tap; the displaced day trades places with it. */
+function FocusSwitch({ settings, info }: { settings: Settings; info: TodayInfo }) {
+  useWeekVersion()
+  const dow = new Date().getDay()
+  const week = effectiveWeek(settings)
+  const rot = rotationFrom(ROTATION, info.rotNext)
+  const cur = kindOf(info.dayId)
+  const pick = (k: Kind) => (k === 'arms' ? { id: 'arms', from: null } : candidateFor(k, week, dow, rot, day))
+  const opts: { k: Kind; label: string }[] = [{ k: 'upper', label: 'Upper' }, { k: 'lower', label: 'Legs' }, { k: 'arms', label: 'Arms' }]
+  const sub = (k: Kind) => {
+    if (k === cur) return k === 'arms' ? '~30 min · extra' : day(info.dayId).name
+    if (k === 'arms') return '~30 min · extra'
+    const c = pick(k)
+    return c.from != null && c.from !== dow ? `${day(c.id).name} · ${dayLabel(c.from)}` : day(c.id).name
+  }
+  return (
+    <div className="seg focus-seg" role="group" aria-label="Today's workout">
+      {opts.map((o) => (
+        <button key={o.k} aria-pressed={o.k === cur} onClick={() => { const c = pick(o.k); if (c.id !== info.dayId) switchToday(settings, c.id) }}>
+          <span>{o.label}</span>
+          <span className="seg-sub">{sub(o.k)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function UndoBar() {
+  useWeekVersion()
+  const msg = pendingUndo()
+  if (!msg) return null
+  return (
+    <div className="card tight between small" role="status" style={{ borderColor: 'rgba(255,159,69,0.4)', gap: 8 }}>
+      <span style={{ fontSize: 13 }}>{msg}</span>
+      <span className="row" style={{ gap: 4, flexShrink: 0 }}>
+        <button className="btn ghost" style={{ minHeight: 40, color: 'var(--accent)' }} onClick={undoSwitch}>Undo</button>
+        <button className="btn ghost" style={{ minHeight: 40, width: 40, padding: 0 }} aria-label="Dismiss" onClick={clearUndo}>×</button>
+      </span>
+    </div>
+  )
+}
+
+/** Close the sheet with Back, then run `fn` on the screen underneath. */
+function afterClose(fn: () => void) {
+  if (historyIdx() >= 1) {
+    window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true })
+    goBack('/')
+  } else {
+    navigate('/', { replace: true })
+    fn()
+  }
+}
+
+function FocusSheet({ settings, info, active, onStart }: { settings: Settings; info: TodayInfo; active: ActiveSession | null; onStart: (a: ActiveSession) => void }) {
+  const last = useLiveQuery(async () => {
+    const out: Record<string, number> = {}
+    for (const s of await db.sessions.orderBy('startedAt').reverse().filter((x) => !!x.endedAt && !isExtraDay(x.dayId)).limit(8).toArray()) {
+      const g = day(s.dayId).group
+      out[g] ??= s.startedAt
+    }
+    return out
+  }, [])
+  const dow = new Date().getDay()
+  const week = effectiveWeek(settings)
+  const foosTonight = settings.foosballDays.includes(dow)
+  const heaviest = Math.max(...ROTATION.map((id) => tricepsLoad(day(id))))
+  const restedDays = (g: string) => (last?.[g] ? Math.floor((Date.now() - last[g]) / 86400000) : null)
+  const when = (id: string) => {
+    if (week[dow] === id) return 'Planned today'
+    const d = laterThisWeek(dow).find((x) => week[x] === id)
+    return d != null ? `Planned ${dayLabel(d)}` : 'Not planned again this week'
+  }
+  const choose = (id: string) => afterClose(() => { if (id !== info.dayId) switchToday(settings, id) })
+  const warm = () => afterClose(async () => {
+    if (active) { navigate('/workout'); return }
+    unlockAudio()
+    onStart(await startSession(fitSession(day('care-foosball'), 30), settings))
+  })
+  const rows = [...rotationFrom(ROTATION, info.rotNext), 'arms']
+  return (
+    <>
+      <div className="sheet-backdrop" onClick={() => goBack('/')} />
+      <div role="dialog" aria-modal="true" aria-label="Today's workout" className="card sheet focus-sheet">
+        <div className="between"><h2>Today's workout</h2><button className="btn ghost" style={{ minHeight: 40 }} onClick={() => goBack('/')}>Close</button></div>
+        <div className="small muted">Pick any day. The day it replaces moves to its slot, so you still get all four this week.</div>
+        {rows.map((id) => {
+          const t = day(id)
+          const g = id === 'arms' ? null : t.group
+          const rested = g ? restedDays(g) : null
+          const elbows = foosTonight && id !== 'arms' && tricepsLoad(t) >= heaviest
+          return (
+            <button key={id} className="card tight focus-row" aria-current={id === info.dayId ? 'true' : undefined} onClick={() => choose(id)}>
+              <span style={{ minWidth: 0 }}>
+                <strong>{t.name}</strong>
+                <span className="small muted" style={{ display: 'block' }}>
+                  {id === 'arms' ? 'Curls, raises and light triceps · ~30 min · doesn’t move your week on' : `${t.bias} · ${when(id)}${rested != null ? ` · ${g === 'lower' ? 'legs' : 'upper body'} rested ${rested} ${rested === 1 ? 'day' : 'days'}` : ''}`}
+                </span>
+              </span>
+              <span className="row" style={{ gap: 6, flexShrink: 0 }}>
+                {id === 'arms' && <span className="tag superset">Extra</span>}
+                {elbows && <span className="tag moved">Foosball tonight</span>}
+                {id === info.dayId && <span className="tag added">Today</span>}
+              </span>
+            </button>
+          )
+        })}
+        {settings.care && (
+          <button className="card tight focus-row" onClick={warm}>
+            <span><strong>Pre-foosball warm-up</strong><span className="small muted" style={{ display: 'block' }}>About {Math.round(fitSession(day('care-foosball'), 30).estimatedSec / 60)} min · starts now</span></span>
+            <span className="tag superset">Care</span>
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
+type TodayProps = { settings: Settings; active: ActiveSession | null; onStart: (a: ActiveSession) => void; view: 'list' | 'moves'; focus?: string | null; sheet?: string | null }
 
 export function Today(props: TodayProps) {
   const info = useToday(props.settings)
@@ -142,7 +264,7 @@ export function Today(props: TodayProps) {
   return <TodayFor key={info.dayId} info={info} {...props} />
 }
 
-function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps & { info: TodayInfo }) {
+function TodayFor({ info, settings, active, onStart, view, focus, sheet }: TodayProps & { info: TodayInfo }) {
   const { dayId, scheduled, doneToday } = info
   const minutes = todaysMinutes(settings.defaultMinutes)
   const plan = usePlan(dayId, minutes, settings)
@@ -160,6 +282,7 @@ function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps &
     if (active) { navigate('/workout'); return }
     unlockAudio()
     setStarting(true)
+    clearUndo()
     onStart(await startSession(plan, settings))
   }
 
@@ -181,9 +304,14 @@ function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps &
             <IconClock /> ~{Math.round(plan.estimatedSec / 60)} min <IconChevron />
           </button>
         </div>
-        <div className="eyebrow" style={{ marginTop: 4 }}>{plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · {planSets(plan)} sets · {t.bias}</div>
+        <div className="between" style={{ marginTop: 4 }}>
+          <div className="eyebrow">{plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · {planSets(plan)} sets · {t.bias}</div>
+          {!active && <button className="link-btn" onClick={() => navigate(withQuery('sheet', 'focus'))}>Other days ›</button>}
+        </div>
         {plan.cycle && <div className="small" style={{ marginTop: 4, color: plan.cycle.deload ? 'var(--info)' : 'var(--muted)' }}>{cycleLabel(plan.cycle)}</div>}
       </div>
+      {!active && !doneToday && <FocusSwitch settings={settings} info={info} />}
+      {!active && <UndoBar />}
       <BackupNudge />
       {careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
 
@@ -223,6 +351,7 @@ function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps &
 
       <button className="btn primary" onClick={start} disabled={starting}><IconPlay /> {active ? 'Resume workout' : 'Start workout'}</button>
       {settings.care && !careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
+      {sheet === 'focus' && !active && <FocusSheet settings={settings} info={info} active={active} onStart={onStart} />}
     </main>
   )
 }

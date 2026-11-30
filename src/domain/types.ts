@@ -26,6 +26,12 @@ export type DemoKey =
   | 'leg-curl' | 'leg-extension' | 'calf-raise' | 'knee-raise' | 'leg-raise'
   | 'tri-iso' | 'kickback' | 'oh-extension' | 'forearm-rotation'
 
+/** Which way the palms face: up (palm toward you in the demo), down (back of the hand), or neutral (thumbs up). */
+export type Grip = 'up' | 'down' | 'neutral'
+
+/** The joint to watch in the demo and the one cue that keeps it safe. */
+export interface Watch { joint: 'sh' | 'elbow' | 'hand' | 'hip' | 'knee' | 'ankle' | null; cue: string }
+
 export interface Exercise {
   id: string
   name: string
@@ -47,6 +53,10 @@ export interface Exercise {
   swaps: string[]
   /** Equipment this move needs; it is swapped out when any of it is missing. */
   requires?: GearId[]
+  /** Grip shown in the demo when it differs from the animation's usual one. */
+  grip?: Grip
+  /** Joint to watch and its cue, when it differs from the animation's usual one. */
+  watch?: Watch
 }
 
 export interface Slot {

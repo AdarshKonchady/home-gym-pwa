@@ -138,7 +138,7 @@ export default function App() {
   const tab = TABS.find((t) => t.path === path)
   if (!tab) return <Redirect to="/" />
   let screen: ReactNode
-  if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" />
+  if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" sheet={query.get('sheet')} />
   else if (path === '/program') screen = <Program settings={s} />
   else if (path === '/progress') screen = <Progress settings={s} />
   else screen = <SetupScreen settings={s} />
