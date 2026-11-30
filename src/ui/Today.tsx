@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { db, saveBackup } from '../db'
-import { smallPlateTip } from '../domain/equipment'
+import { hasGear, smallPlateTip } from '../domain/equipment'
 import { cycleLabel } from '../domain/cycle'
 import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
@@ -329,8 +329,14 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
           <strong>Reps first, then weight.</strong> {repsFirst.map((s) => exercise(s.exerciseId).name.split(' (')[0]).join(', ')}: the next weight is a big jump, so the rep target climbs (up to 25) before it goes up.
         </div>
       )}
+      {!scheduled && !doneToday && !active && hasGear(settings, 'treadmill') && (
+        <div className="card small muted">Rest day: an easy 20–30 minute walk on the treadmill helps recovery if you feel like it. Keep the pace easy enough to talk.</div>
+      )}
+      {scheduled && !doneToday && plan.walkSec ? (
+        <div className="card small muted">Starts with a {Math.round(plan.walkSec / 60)}-minute brisk walk on the treadmill, inside the warm-up time.</div>
+      ) : null}
       {plan.deferred.length > 0 && (
-        <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name).join(', ')} moved to your next {t.group} day.</div>
+        <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name.split(' (')[0]).join(', ')} {plan.deferred.length === 1 ? 'comes' : 'come'} first in your next {t.group === 'upper' ? 'upper' : 'legs'} workout, so every lift gets its turn.</div>
       )}
 
       <button className="btn" onClick={() => navigate('/today/moves')}><IconGrid size={18} /> See all moves</button>

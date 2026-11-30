@@ -10,7 +10,7 @@ import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domai
 export type Step =
   | { kind: 'work'; block: number; round: number; item: number; slot: Slot; rounds: number }
   | { kind: 'warmup'; block: number; slot: Slot; pct: number; reps: number; index: number; of: number }
-  | { kind: 'rest'; sec: number; reason: 'set' | 'switch' | 'transition' | 'warmup' }
+  | { kind: 'rest'; sec: number; reason: 'set' | 'switch' | 'transition' | 'warmup' | 'walk' }
 
 export const WARMUP_REST_SEC = 45
 
@@ -29,6 +29,7 @@ export function warmupsFor(plan: SessionPlan, exerciseId: string): { pct: number
 
 export function buildSteps(plan: SessionPlan): Step[] {
   const steps: Step[] = []
+  if (plan.walkSec) steps.push({ kind: 'rest', sec: plan.walkSec, reason: 'walk' })
   plan.blocks.forEach((b, bi) => {
     for (const slot of b.items) {
       const ws = warmupsFor(plan, slot.exerciseId)

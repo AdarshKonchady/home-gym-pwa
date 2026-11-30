@@ -11,7 +11,7 @@ const SHORT: Record<string, string> = { 'upper-a': 'UA', 'lower-a': 'LA', 'upper
 const fmtSets = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n)}½`)
 
 export function Program({ settings }: { settings: Settings }) {
-  const onPick = () => navigate('/')
+  const onPick = () => navigate('/', { replace: true })
   const onEdit = (id: string) => navigate(`/program/${id}/edit`)
   // remember expanded days so coming back from the editor lands where you left
   const [openIds, setOpenIds] = useState<Set<string>>(() => {

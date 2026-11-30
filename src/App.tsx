@@ -150,7 +150,7 @@ export default function App() {
         {active && <ResumeBar a={active} />}
         <nav className="tabs" aria-label="Main">
           {TABS.map((t) => (
-            <button key={t.path} aria-current={path === t.path ? 'page' : undefined} onClick={() => path !== t.path && navigate(t.path)}>{t.icon}{t.label}</button>
+            <button key={t.path} aria-current={path === t.path ? 'page' : undefined} onClick={() => path !== t.path && navigate(t.path, { replace: true })}>{t.icon}{t.label}</button>
           ))}
         </nav>
       </div>

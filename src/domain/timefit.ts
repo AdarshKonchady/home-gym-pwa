@@ -61,93 +61,120 @@ const COMPLEMENT: Record<string, string[]> = {
   push: ['pull'], pull: ['push'], squat: ['hinge'], lunge: ['hinge'], hinge: ['squat', 'lunge'],
 }
 
+/** Shortest rest a compound lift gets before its next set, and an isolation lift (paired lifts count the partner's work). */
+export const PAIR_MIN_REST = { compound: MIN_COMPOUND_REST, isolation: 60 }
+/** Rest after a round of paired lifts never drops below this, so breathing and setup still fit. */
+export const PAIR_ROUND_REST = 45
+
+/** Rest each lift in a block gets before its own next set: the round rest plus its partners' work. */
+export function sameLiftRest(b: PlanBlock, s: Slot): number {
+  if (b.items.length === 1) return b.restSec
+  const others = b.items.filter((x) => x !== s).reduce((t, x) => t + workSec(x), 0)
+  return b.restSec + others + SUPERSET_SWITCH_SEC
+}
+
+/** The round rest that still gives every lift in a paired block its minimum rest. */
+export function pairedRest(items: Slot[]): number {
+  const round = items.reduce((t, s) => t + workSec(s), 0) + SUPERSET_SWITCH_SEC
+  const need = Math.max(...items.map((s) => (isCompound(s) ? PAIR_MIN_REST.compound : Math.min(s.restSec, PAIR_MIN_REST.isolation)) - (round - workSec(s))))
+  return Math.max(PAIR_ROUND_REST, Math.ceil(need / 5) * 5)
+}
+
+const muscles = (s: Slot) => new Set([...exercise(s.exerciseId).primary, ...exercise(s.exerciseId).secondary])
+/** Two lifts can share a block when neither's main muscles do the other's work. */
+const clash = (a: Slot, b: Slot) => exercise(a.exerciseId).primary.some((m) => muscles(b).has(m)) || exercise(b.exerciseId).primary.some((m) => muscles(a).has(m))
+const opposite = (a: Slot, b: Slot) => (COMPLEMENT[exercise(a.exerciseId).pattern] ?? []).includes(exercise(b.exerciseId).pattern)
+
 /**
  * Cumulative cuts, gentlest first. Each yielded draft is shorter than or equal to the last.
- * The day's two main lifts keep all their sets and full rest until everything else has given way.
+ * Short sessions keep variety: lifts are paired back to back before any set is cut, sets come down
+ * to 2–3 before any exercise is moved, and the day's two main lifts keep at least 3 sets.
  */
-function* reductions(start: Draft, mainIds: string[]): Generator<Draft> {
+function* reductions(start: Draft, mainIds: string[], keep: string[] = []): Generator<Draft> {
   let d = clone(start)
   const singles = () => d.blocks.filter((b) => b.items.length === 1)
   const hasMain = (b: PlanBlock) => b.items.some((s) => mainIds.includes(s.exerciseId))
   const isMain = (b: PlanBlock) => b.items.length === 1 && mainIds.includes(b.items[0].exerciseId)
+  const isoBlock = (b: PlanBlock) => !b.items.some(isCompound)
+  // each level is a snapshot, so later cuts never change a level already handed out
+  const step = function* () { yield clone(d) }
 
-  const pairUp = (a: PlanBlock, b: PlanBlock, restSec: number) => {
-    const pair: PlanBlock = { items: [...a.items, ...b.items], sets: Math.min(a.sets, b.sets), restSec }
+  const pairUp = (a: PlanBlock, b: PlanBlock) => {
+    const items = [...a.items, ...b.items]
+    const pair: PlanBlock = { items, sets: Math.min(a.sets, b.sets), restSec: 0 }
     setSets(pair, pair.sets)
+    pair.restSec = pairedRest(pair.items)
     const ia = Math.min(d.blocks.indexOf(a), d.blocks.indexOf(b))
     d.blocks = d.blocks.filter((x) => x !== a && x !== b)
     d.blocks.splice(ia, 0, pair)
   }
-  const opposing = (pool: PlanBlock[]): [PlanBlock, PlanBlock] | null => {
+  const find = (pool: PlanBlock[], ok: (a: Slot, b: Slot) => boolean): [PlanBlock, PlanBlock] | null => {
     for (const a of pool) {
-      const pa = exercise(a.items[0].exerciseId).pattern
-      const b = pool.find((x) => x !== a && (COMPLEMENT[pa] ?? []).includes(exercise(x.items[0].exerciseId).pattern))
+      const b = pool.find((x) => x !== a && ok(a.items[0], x.items[0]))
       if (b) return [a, b]
     }
     return null
   }
-
-  // 1. isolation sets down to 2, last exercise first
-  for (let changed = true; changed;) {
-    changed = false
-    for (const b of [...singles()].reverse()) {
-      if (!isCompound(b.items[0]) && b.sets > 2) { setSets(b, b.sets - 1); changed = true; yield (d = clone(d)); break }
-    }
-  }
-  // 2. pair isolation lifts into supersets
-  for (;;) {
-    const iso = singles().filter((b) => !isCompound(b.items[0]))
-    if (iso.length < 2) break
-    pairUp(iso[0], iso[1], Math.max(iso[0].restSec, iso[1].restSec))
-    yield (d = clone(d))
-  }
-  // 3. pair opposing secondary compound lifts (push+pull, squat/lunge+hinge)
-  for (;;) {
-    const found = opposing(singles().filter((b) => isCompound(b.items[0]) && !isMain(b)))
-    if (!found) break
-    pairUp(found[0], found[1], MIN_COMPOUND_REST)
-    yield (d = clone(d))
-  }
-  // 4. secondary compound sets down to 3, then 2, last first
-  for (const floor of [3, 2]) {
+  const trim = function* (pick: (b: PlanBlock) => boolean, floor: number) {
     for (let changed = true; changed;) {
       changed = false
       for (const b of [...d.blocks].reverse()) {
-        if (b.items.some(isCompound) && !hasMain(b) && b.sets > floor) { setSets(b, b.sets - 1); changed = true; yield (d = clone(d)); break }
+        if (pick(b) && b.sets > floor) { setSets(b, b.sets - 1); b.restSec = b.items.length > 1 ? pairedRest(b.items) : b.restSec; changed = true; yield* step(); break }
       }
     }
   }
-  // 5. move isolation work to a later day, last first
+
+  // 1. pair opposing secondary compound lifts (push+pull, squat/lunge+hinge)
+  for (let found: [PlanBlock, PlanBlock] | null; (found = find(singles().filter((b) => !isoBlock(b) && !isMain(b)), opposite));) { pairUp(...found); yield* step() }
+  // 2. an unpaired secondary compound takes a partner from a different muscle group (dips with curls)
   for (;;) {
-    const iso = [...d.blocks].reverse().find((b) => !b.items.some(isCompound))
+    const comp = singles().find((b) => !isoBlock(b) && !isMain(b))
+    const iso = comp && [...singles().filter(isoBlock)].reverse().find((b) => !clash(comp.items[0], b.items[0]))
+    if (!comp || !iso) break
+    pairUp(comp, iso)
+    yield* step()
+  }
+  // 3. pair isolation lifts that don't work the same muscle (curls with raises, leg curls with calves)
+  for (let found: [PlanBlock, PlanBlock] | null; (found = find(singles().filter(isoBlock), (a, b) => !clash(a, b)));) { pairUp(...found); yield* step() }
+  // 4. the two main lifts, when they oppose each other, go back to back
+  { const found = find(singles().filter(isMain), opposite); if (found) { pairUp(...found); yield* step() } }
+  // 5. isolation sets down to 2, last first
+  yield* trim(isoBlock, 2)
+  // 6. secondary compound sets down to 3, main lifts down to 3
+  yield* trim((b) => !isoBlock(b) && !hasMain(b), 3)
+  yield* trim(hasMain, 3)
+  // 7. shorter warm-up
+  if (d.warmupSec > SHORT_WARMUP_SEC) { d.warmupSec = SHORT_WARMUP_SEC; yield* step() }
+  // 8. secondary compound sets down to 2
+  yield* trim((b) => !isoBlock(b) && !hasMain(b), 2)
+  // 9. small lifts take turns: a block of them moves to the next session of this kind, last first
+  for (;;) {
+    const isos = [...d.blocks].reverse().filter(isoBlock)
+    const iso = isos.find((b) => !b.items.some((s) => keep.includes(s.exerciseId))) ?? isos[0]
     if (!iso) break
     d.deferred.push(...iso.items)
     d.blocks = d.blocks.filter((x) => x !== iso)
-    yield (d = clone(d))
+    yield* step()
   }
-  // 6. shorter warm-up
-  if (d.warmupSec > SHORT_WARMUP_SEC) { d.warmupSec = SHORT_WARMUP_SEC; yield (d = clone(d)) }
-  // 7. move secondary compound lifts to a later day
+  // 10. then partners of secondary compounds, then the secondary compounds themselves
+  for (;;) {
+    const b = [...d.blocks].reverse().find((x) => !hasMain(x) && x.items.some((s) => !isCompound(s)))
+    if (!b) break
+    d.deferred.push(...b.items.filter((s) => !isCompound(s)))
+    b.items = b.items.filter(isCompound)
+    b.restSec = b.items.length > 1 ? pairedRest(b.items) : MIN_COMPOUND_REST
+    yield* step()
+  }
   for (;;) {
     const sec = [...d.blocks].reverse().find((b) => !hasMain(b))
     if (!sec) break
     d.deferred.push(...sec.items)
     d.blocks = d.blocks.filter((x) => x !== sec)
-    yield (d = clone(d))
+    yield* step()
   }
-  // 8. last resort for very short sessions: main lifts down to 3 sets, then paired
-  for (let changed = true; changed;) {
-    changed = false
-    for (const b of [...singles()].reverse()) {
-      if (isMain(b) && b.sets > 3) { setSets(b, b.sets - 1); changed = true; yield (d = clone(d)); break }
-    }
-  }
-  for (;;) {
-    const found = opposing(singles().filter(isMain)) ?? (singles().filter(isMain).length === 2 ? [singles().filter(isMain)[0], singles().filter(isMain)[1]] as [PlanBlock, PlanBlock] : null)
-    if (!found) break
-    pairUp(found[0], found[1], MIN_COMPOUND_REST)
-    yield (d = clone(d))
-  }
+  // 11. last resort: main lifts that don't oppose each other still go back to back
+  const mains = singles().filter(isMain)
+  if (mains.length === 2) { pairUp(mains[0], mains[1]); yield* step() }
 }
 
 export function mainLifts(t: DayTemplate): string[] {
@@ -161,46 +188,67 @@ function* expansions(start: Draft, extras: Slot[]): Generator<Draft> {
     if (d.blocks.some((b) => b.items.some((s) => s.exerciseId === x.exerciseId))) continue
     d.blocks.push(single(x))
     d.added.push(x.exerciseId)
-    yield (d = clone(d))
+    yield clone(d)
   }
   for (let rest = 150; rest <= MAX_COMPOUND_REST; rest += 30) {
     let changed = false
     for (const b of d.blocks) {
       if (b.items.length === 1 && isCompound(b.items[0]) && b.restSec < rest) { b.restSec = rest; changed = true }
     }
-    if (changed) yield (d = clone(d))
+    if (changed) yield clone(d)
   }
 }
 
+function choose(full: Draft, mainIds: string[], extras: Slot[], target: number, keep: string[] = []) {
+  const ups = [...expansions(full, extras)]
+  const downs = [...reductions(full, mainIds, keep)]
+  const levels = [...ups.reverse(), full, ...downs]
+  const found = levels.find((l) => draftSec(l) <= target)
+  return { chosen: found ?? levels[levels.length - 1], tooShort: !found, top: levels[0] }
+}
+
+/** Bring back moved lifts (most important first) at 2 sets while they still fit. */
+function refill(chosen: Draft, target: number): Draft {
+  let d = clone(chosen)
+  for (const slot of [...chosen.deferred].reverse()) {
+    const trial = clone(d)
+    trial.blocks.push({ items: [{ ...slot, sets: 2 }], sets: 2, restSec: slot.restSec })
+    trial.deferred = trial.deferred.filter((x) => x.exerciseId !== slot.exerciseId)
+    if (draftSec(trial) <= target) d = trial
+    // a big lift that can't come back keeps the small ones out too, so the day stays on compounds
+    else if (isCompound(slot)) break
+  }
+  return d
+}
+
 /**
- * Fit a day's session into `minutes`, protecting what drives muscle growth:
- * big lifts keep their sets and rest longest; isolation work is trimmed, then supersetted,
- * then moved to a later day. Longer sessions add extras, then rest, never filler sets.
+ * Fit a day's session into `minutes`, protecting what drives muscle growth: every muscle keeps
+ * some hard sets. Lifts are paired back to back first, then sets come down to 2–3; on the shortest
+ * sessions small lifts take turns between sessions. Longer sessions add extras, then rest, never filler sets.
+ * `carried` are lifts an earlier short session moved on: they come back first when time is short.
  */
 export function fitSession(t: DayTemplate, minutes: number, carried: Slot[] = []): SessionPlan {
   const full = fullDraft(t)
-  const ups = [...expansions(full, [...carried, ...t.extras])]
-  const downs = [...reductions(full, mainLifts(t))]
-  const levels = [...ups.reverse(), full, ...downs]
+  const mainIds = mainLifts(t)
   const target = minutes * 60
-  let chosen = levels.find((l) => draftSec(l) <= target)
-  const tooShort = !chosen
-  if (!chosen) chosen = levels[levels.length - 1]
-  // fill pass: bring back moved lifts (most important first) at 2 sets if they still fit
-  if (!tooShort && chosen.deferred.length) {
-    let d = clone(chosen)
-    for (const slot of [...chosen.deferred].reverse()) {
-      const trial = clone(d)
-      trial.blocks.push({ items: [{ ...slot, sets: 2 }], sets: 2, restSec: slot.restSec })
-      trial.deferred = trial.deferred.filter((x) => x.exerciseId !== slot.exerciseId)
-      if (draftSec(trial) <= target) d = trial
-      // a big lift that can't come back keeps the small ones out too, so the day stays on compounds
-      else if (isCompound(slot)) break
+  let { chosen, tooShort, top } = choose(full, mainIds, [...carried, ...t.extras], target)
+  // small lifts take turns: work carried from last time goes in ahead of today's own small lifts
+  const turns = carried.filter((c) => !isCompound(c) && !t.slots.some((s) => s.exerciseId === c.exerciseId))
+  if (!tooShort && turns.length && chosen.deferred.some((s) => !isCompound(s)) && chosen !== top) {
+    const comp = full.blocks.filter((b) => b.items.some(isCompound))
+    const iso = full.blocks.filter((b) => !b.items.some(isCompound))
+    const mixed: Draft = { ...clone(full), blocks: [...comp, ...turns.map((c) => single({ ...c, sets: Math.max(c.sets, 2) })), ...iso].map((b) => ({ ...b, items: b.items.map((x) => ({ ...x })) })) }
+    const alt = choose(mixed, mainIds, [], target, turns.map((c) => c.exerciseId))
+    if (!alt.tooShort && planSetsOf(alt.chosen) >= planSetsOf(chosen)) {
+      chosen = alt.chosen
+      chosen.added = turns.filter((c) => chosen.blocks.some((b) => b.items.some((x) => x.exerciseId === c.exerciseId))).map((c) => c.exerciseId)
+      // carried lifts that wait again are already on the carry list
+      chosen.deferred = chosen.deferred.filter((x) => !turns.some((c) => c.exerciseId === x.exerciseId))
     }
-    chosen = d
   }
+  if (!tooShort && chosen.deferred.length) chosen = refill(chosen, target)
   const est = draftSec(chosen)
-  const spare = chosen === levels[0] ? Math.floor((target - est) / 60) : 0
+  const spare = chosen === top ? Math.floor((target - est) / 60) : 0
   return {
     dayId: t.id,
     targetMinutes: minutes,
@@ -214,6 +262,11 @@ export function fitSession(t: DayTemplate, minutes: number, carried: Slot[] = []
     tooShort,
   }
 }
+
+const planSetsOf = (d: Draft) => d.blocks.reduce((t, b) => t + b.sets * b.items.length, 0)
+
+/** Seconds of treadmill walking that open the warm-up; it fits inside the warm-up time, never the lifting time. */
+export const treadmillWalkSec = (warmupSec: number) => (warmupSec >= WARMUP_SEC ? 120 : warmupSec >= SHORT_WARMUP_SEC ? 60 : 0)
 
 export function planSets(p: SessionPlan): number {
   return p.blocks.reduce((t, b) => t + b.sets * b.items.length, 0)

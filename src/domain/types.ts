@@ -12,7 +12,7 @@ export type Pattern = 'push' | 'pull' | 'squat' | 'hinge' | 'lunge' | 'arms' | '
 export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'handle' | 'bodyweight' | 'bodyweight-plus'
 
 /** Equipment a move can need. Built-in ids, or `custom-…` for equipment the user added. */
-export type GearId = 'bench' | 'leg' | 'tower' | 'stands' | 'bar' | 'ez' | 'handles' | (string & {})
+export type GearId = 'bench' | 'leg' | 'tower' | 'stands' | 'treadmill' | 'bar' | 'ez' | 'handles' | (string & {})
 
 /** Triceps-care phase: holds only, slow loaded lowering, fast light reps, then a light upkeep routine. */
 export type CarePhase = 'calm' | 'build' | 'speed' | 'maintain'
@@ -122,6 +122,8 @@ export interface SessionPlan {
   targetMinutes: number
   estimatedSec: number
   warmupSec: number
+  /** A treadmill walk that opens the warm-up, inside the warm-up time (when a treadmill is owned). */
+  walkSec?: number
   /** Pause between exercises; older saved plans don't have it. */
   transitionSec?: number
   blocks: PlanBlock[]
