@@ -1,0 +1,79 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db'
+import { day, DAYS, WEEK } from '../domain/program'
+import { fitSession } from '../domain/timefit'
+import type { SessionPlan, Slot } from '../domain/types'
+
+const dateKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+
+function read(key: string): string | null {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+function write(key: string, v: string | null) {
+  try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, v) } catch { /* ignore */ }
+}
+
+export function todaysMinutes(fallback: number): number {
+  const v = Number(read(`minutes:${dateKey()}`))
+  return v >= 20 && v <= 120 ? v : fallback
+}
+export function setTodaysMinutes(m: number) { write(`minutes:${dateKey()}`, String(m)) }
+
+export interface TodayInfo { dayId: string; scheduled: boolean; override: boolean; doneToday: boolean; doneDayId?: string }
+
+const nextInRotation = (id?: string) => (id ? DAYS[(DAYS.findIndex((d) => d.id === id) + 1) % DAYS.length].id : DAYS[0].id)
+
+/**
+ * Today's workout: a manual pick wins; then the calendar day if it is a training day not yet done;
+ * otherwise the next day in the Upper A → Lower A → Upper B → Lower B rotation.
+ */
+export function useToday(): TodayInfo | undefined {
+  return useLiveQuery(async () => {
+    const last = await db.sessions.orderBy('startedAt').reverse().filter((x) => !!x.endedAt).first()
+    const doneToday = !!last && dateKey(new Date(last.startedAt)) === dateKey()
+    const o = read(`day:${dateKey()}`)
+    if (o && !doneToday) return { dayId: o, scheduled: true, override: true, doneToday }
+    const cal = WEEK[new Date().getDay()]
+    if (cal && !doneToday) return { dayId: cal, scheduled: true, override: false, doneToday }
+    return { dayId: nextInRotation(last?.dayId), scheduled: false, override: false, doneToday, doneDayId: doneToday ? last?.dayId : undefined }
+  }, [])
+}
+
+/** Synchronous best guess for screens that only need the day id. */
+export function todaysDay(): { dayId: string; override: boolean } {
+  const o = read(`day:${dateKey()}`)
+  return { dayId: o ?? WEEK[new Date().getDay()] ?? DAYS[0].id, override: !!o }
+}
+export function setTodaysDay(id: string | null) { write(`day:${dateKey()}`, id) }
+
+export function useCarried(dayId: string): Slot[] {
+  const group = day(dayId).group
+  return useLiveQuery(async () => (await db.carry.where('group').equals(group).toArray()).map((c) => c.slot), [group]) ?? []
+}
+
+export function usePlan(dayId: string, minutes: number): SessionPlan {
+  const carried = useCarried(dayId)
+  return fitSession(day(dayId), minutes, carried)
+}
+
+export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Longer rest'
+
+export interface FitRow { slot: Slot; tag: FitTag; moved: boolean }
+
+/** Compare a fitted plan with the full template for the picker's change list. */
+export function describeFit(plan: SessionPlan): FitRow[] {
+  const t = day(plan.dayId)
+  const rows: FitRow[] = []
+  const inPlan = (id: string) => plan.blocks.find((b) => b.items.some((s) => s.exerciseId === id))
+  for (const orig of t.slots) {
+    const b = inPlan(orig.exerciseId)
+    if (!b) { rows.push({ slot: orig, tag: 'Moved', moved: true }); continue }
+    const s = b.items.find((x) => x.exerciseId === orig.exerciseId)!
+    const tag: FitTag = b.items.length > 1 ? 'Superset' : s.sets < orig.sets ? 'Trimmed' : b.restSec > orig.restSec ? 'Longer rest' : 'Kept'
+    rows.push({ slot: { ...s, restSec: b.restSec }, tag, moved: false })
+  }
+  for (const b of plan.blocks) for (const s of b.items) {
+    if (!t.slots.some((x) => x.exerciseId === s.exerciseId)) rows.push({ slot: s, tag: 'Added', moved: false })
+  }
+  return rows
+}

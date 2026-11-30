@@ -1,0 +1,65 @@
+import { useState } from 'react'
+import { exercise } from '../domain/exercises'
+import { day } from '../domain/program'
+import { planSets } from '../domain/timefit'
+import type { Settings } from '../domain/types'
+import { fmtClock } from '../lib/device'
+import { IconClose } from './Icons'
+import { describeFit, setTodaysMinutes, todaysDay, todaysMinutes, usePlan, useToday } from './plan'
+
+const tagClass: Record<string, string> = { Kept: '', Trimmed: 'trimmed', Superset: 'superset', Moved: 'moved', Added: 'added', 'Longer rest': 'longer' }
+
+export function TimePicker({ settings, onClose }: { settings: Settings; onClose: () => void }) {
+  const dayId = useToday()?.dayId ?? todaysDay().dayId
+  const [min, setMin] = useState(() => todaysMinutes(settings.defaultMinutes))
+  const plan = usePlan(dayId, min)
+  const rows = describeFit(plan)
+  const clamp = (m: number) => setMin(Math.max(20, Math.min(120, m)))
+  const used = Math.round(plan.estimatedSec / 60)
+
+  return (
+    <main className="screen">
+      <div className="between">
+        <button className="btn icon" onClick={onClose} aria-label="Close"><IconClose /></button>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{day(dayId).name}</div>
+        <div style={{ width: 44 }} />
+      </div>
+      <h1 style={{ fontSize: 28 }}>How long today?</h1>
+
+      <div className="row">
+        <div className="card good" style={{ flex: 1, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>Muscle growth</div>
+        <div className="card dashed muted" style={{ flex: 1, textAlign: 'center', fontSize: 13 }}>Cardio · later</div>
+      </div>
+
+      <div className="card">
+        <div className="between">
+          <button className="btn icon" style={{ background: 'var(--card-2)' }} onClick={() => clamp(min - 5)} aria-label="5 minutes less">−</button>
+          <div className="big-num" style={{ fontSize: 40 }}>{min}<span style={{ fontSize: 18, color: 'var(--muted)', fontWeight: 600 }}> min</span></div>
+          <button className="btn icon" style={{ background: 'var(--card-2)' }} onClick={() => clamp(min + 5)} aria-label="5 minutes more">+</button>
+        </div>
+        <input type="range" min={20} max={120} step={5} value={min} onChange={(e) => clamp(Number(e.target.value))} aria-label="Session length in minutes" style={{ marginTop: 12 }} />
+        <div className="between small muted"><span>20</span><span>70</span><span>120</span></div>
+      </div>
+
+      <div className="between">
+        <h2>{planSets(plan)} sets · fits in ~{used} min</h2>
+      </div>
+      {plan.spareMinutes > 0 && <div className="small" style={{ color: 'var(--rest)' }}>This day tops out at ~{used} min. More sets would be junk volume, so use the spare {plan.spareMinutes} min for a cool-down or mobility.</div>}
+      {plan.tooShort && <div className="small" style={{ color: 'var(--rest)' }}>Shortest version is ~{used} min.</div>}
+
+      <div className="scroll" style={{ gap: 4 }}>
+        {rows.map((r) => (
+          <div key={r.slot.exerciseId} className="card tight between">
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: r.moved ? 'var(--faint)' : undefined }}>{exercise(r.slot.exerciseId).name}</div>
+              <div className="small muted" style={{ marginTop: 2 }}>{r.moved ? 'moved to your next session of this type' : `${r.slot.sets} × ${r.slot.repMin}–${r.slot.repMax} · ${fmtClock(r.slot.restSec)} rest`}</div>
+            </div>
+            <span className={`tag ${tagClass[r.tag]}`}>{r.tag}</span>
+          </div>
+        ))}
+      </div>
+
+      <button className="btn primary" onClick={() => { setTodaysMinutes(min); onClose() }}>Update workout</button>
+    </main>
+  )
+}

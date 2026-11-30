@@ -1,0 +1,77 @@
+import Dexie, { type EntityTable } from 'dexie'
+import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
+
+export interface SessionRow {
+  id?: number
+  dayId: string
+  startedAt: number
+  endedAt?: number
+  plan: SessionPlan
+}
+
+export interface CarryRow {
+  id?: number
+  group: 'upper' | 'lower'
+  slot: Slot
+  createdAt: number
+}
+
+export interface KV {
+  key: string
+  value: unknown
+}
+
+export const db = new Dexie('home-gym') as Dexie & {
+  sessions: EntityTable<SessionRow, 'id'>
+  sets: EntityTable<SetLog, 'id'>
+  progress: EntityTable<ProgressState, 'exerciseId'>
+  carry: EntityTable<CarryRow, 'id'>
+  kv: EntityTable<KV, 'key'>
+}
+
+db.version(1).stores({
+  sessions: '++id, dayId, startedAt',
+  sets: '++id, sessionId, exerciseId, at',
+  progress: 'exerciseId',
+  carry: '++id, group',
+  kv: 'key',
+})
+
+export const DEFAULT_SETTINGS: Settings = {
+  pbStage: 1,
+  plates: { '2.5': 4, '5': 2 },
+  barKg: null,
+  ezKg: null,
+  defaultMinutes: 45,
+  sound: true,
+  setupDone: false,
+}
+
+export async function loadSettings(): Promise<Settings> {
+  const row = await db.kv.get('settings')
+  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) }
+}
+
+export async function saveSettings(s: Settings) {
+  await db.kv.put({ key: 'settings', value: s })
+}
+
+/** Everything as JSON, for a manual backup. */
+export async function exportAll(): Promise<string> {
+  const [sessions, sets, progress, carry, kv] = await Promise.all([
+    db.sessions.toArray(), db.sets.toArray(), db.progress.toArray(), db.carry.toArray(), db.kv.toArray(),
+  ])
+  return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), sessions, sets, progress, carry, kv }, null, 2)
+}
+
+export async function importAll(json: string) {
+  const data = JSON.parse(json)
+  await db.transaction('rw', [db.sessions, db.sets, db.progress, db.carry, db.kv], async () => {
+    await Promise.all([db.sessions.clear(), db.sets.clear(), db.progress.clear(), db.carry.clear(), db.kv.clear()])
+    await db.sessions.bulkAdd(data.sessions ?? [])
+    await db.sets.bulkAdd(data.sets ?? [])
+    await db.progress.bulkAdd(data.progress ?? [])
+    await db.carry.bulkAdd(data.carry ?? [])
+    await db.kv.bulkAdd(data.kv ?? [])
+  })
+}

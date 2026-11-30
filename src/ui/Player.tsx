@@ -1,0 +1,296 @@
+import { useEffect, useRef, useState } from 'react'
+import { formatLoad, setupHint, stepDown, stepUp } from '../domain/equipment'
+import { exercise } from '../domain/exercises'
+import { day } from '../domain/program'
+import type { Settings, Slot } from '../domain/types'
+import { Demo } from '../demo/Demo'
+import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
+import { abandonSession, finishSession, type ActiveSession, type Step } from '../session'
+import { IconCheck, IconClose, IconSwap } from './Icons'
+
+const saved = new Set<number>()
+
+const TEMPO = [3, 1, 1] // lower, pause, lift (s)
+const REP_SEC = TEMPO.reduce((a, b) => a + b, 0)
+
+type WorkStep = Extract<Step, { kind: 'work' }>
+
+function nextWork(a: ActiveSession, from: number): WorkStep | null {
+  for (let i = from; i < a.steps.length; i++) { const s = a.steps[i]; if (s.kind === 'work') return s }
+  return null
+}
+
+export function Player({ active: a, setActive, settings }: { active: ActiveSession; setActive: (a: ActiveSession | null) => void; settings: Settings }) {
+  const [finished, setFinished] = useState(false)
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  useWakeLock(!finished)
+  const step = a.steps[a.idx]
+
+  const advance = (next: ActiveSession) => {
+    const i = next.idx + 1
+    if (i >= next.steps.length) { setActive({ ...next, idx: next.steps.length - 1, restEndsAt: null }); setFinished(true); return }
+    const s = next.steps[i]
+    setActive({ ...next, idx: i, restEndsAt: s.kind === 'rest' ? Date.now() + s.sec * 1000 : null })
+  }
+
+  if (finished) return <Summary a={a} settings={settings} onDone={() => setActive(null)} />
+
+  return (
+    <main className="screen" style={{ gap: 10 }}>
+      <Header a={a} onClose={() => setConfirmEnd(true)} />
+      {step.kind === 'work'
+        ? <Work key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} />
+        : <Rest key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} />}
+      {confirmEnd && (
+        <>
+          <div className="sheet-backdrop" onClick={() => setConfirmEnd(false)} />
+          <div role="dialog" aria-modal="true" aria-label="End workout" className="card" style={{ position: 'fixed', left: 16, right: 16, bottom: 24, zIndex: 30, maxWidth: 448, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <h2>End workout?</h2>
+            <div className="small muted">{a.logs.length} sets logged so far.</div>
+            <button className="btn primary" onClick={() => { setConfirmEnd(false); setFinished(true) }} disabled={a.logs.length === 0}>Finish and save</button>
+            <button className="btn danger" onClick={async () => { await abandonSession(a); setActive(null) }}>Discard workout</button>
+            <button className="btn ghost" onClick={() => setConfirmEnd(false)}>Keep going</button>
+          </div>
+        </>
+      )}
+    </main>
+  )
+}
+
+function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
+  const now = useNow(1000)
+  const total = a.plan.blocks.length
+  const cur = Math.min(total - 1, (nextWork(a, a.idx) ?? (a.steps[a.idx] as WorkStep))?.block ?? total - 1)
+  return (
+    <>
+      <div className="between">
+        <button className="btn icon" onClick={onClose} aria-label="End workout"><IconClose /></button>
+        <div style={{ textAlign: 'center' }}>
+          <div className="small muted">{day(a.plan.dayId).name} · block {cur + 1} of {total}</div>
+          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }}>{fmtClock((now - a.startedAt) / 1000)} elapsed</div>
+        </div>
+        <div style={{ width: 44 }} />
+      </div>
+      <div className="row" style={{ gap: 4 }} aria-hidden="true">
+        {a.plan.blocks.map((_, i) => <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= cur ? 'var(--accent)' : 'var(--line)' }} />)}
+      </div>
+    </>
+  )
+}
+
+function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: WorkStep; settings: Settings; setActive: (a: ActiveSession) => void; onDone: (a: ActiveSession) => void }) {
+  const ex = exercise(step.slot.exerciseId)
+  const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
+  const [reps, setReps] = useState(goal)
+  const [rir, setRir] = useState(1)
+  const [started] = useState(() => Date.now())
+  const [swapOpen, setSwapOpen] = useState(false)
+  const now = useNow(200)
+  const load = a.loads[ex.id]
+  const elapsed = (now - started) / 1000
+  const expected = goal * REP_SEC
+  const inRep = elapsed % REP_SEC
+  const cue = inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
+  const lastCue = useRef('')
+  useEffect(() => {
+    const phase = cue.split('…')[0]
+    if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' ? 990 : 660, 70, 0.15)
+    lastCue.current = phase
+  }, [cue, settings.sound, elapsed, expected])
+  const done = a.logs.filter((l) => l.exerciseId === ex.id)
+
+  const setLoad = (v: number) => setActive({ ...a, loads: { ...a.loads, [ex.id]: v } })
+  const logSet = () => {
+    const next: ActiveSession = { ...a, logs: [...a.logs, { sessionId: a.sessionId, exerciseId: ex.id, setIndex: step.round, load, reps, rir, at: Date.now() }] }
+    onDone(next)
+  }
+  const swap = (toId: string) => {
+    const to = exercise(toId)
+    const replace = (s: Slot): Slot => (s.exerciseId === ex.id ? { ...s, exerciseId: toId } : s)
+    const steps = a.steps.map((s, i) => (i >= a.idx && s.kind === 'work' && s.slot.exerciseId === ex.id ? { ...s, slot: replace(s.slot) } : s))
+    const blocks = a.plan.blocks.map((b) => ({ ...b, items: b.items.map(replace) }))
+    setActive({ ...a, steps, plan: { ...a.plan, blocks }, loads: { ...a.loads, [toId]: Math.min(to.startLoad, a.loads[ex.id] ?? to.startLoad) }, goals: { ...a.goals, [toId]: a.goals[ex.id] ?? [] } })
+    setSwapOpen(false)
+  }
+
+  return (
+    <>
+      <div className="demo">
+        <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
+        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{step.slot.repMin}–{step.slot.repMax} reps{ex.perSide ? ' each side' : ''}</div>
+      </div>
+      <div className="between">
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
+          <div className="small muted" style={{ marginTop: 2 }}>{ex.cues.slice(0, 2).join(' · ')}</div>
+        </div>
+        {ex.swaps.length > 0 && <button className="btn icon" onClick={() => setSwapOpen((x) => !x)} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
+      </div>
+      {swapOpen && (
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="small muted">Swap for the rest of today (same muscles):</div>
+          {ex.swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
+        </div>
+      )}
+
+      <div className="row" style={{ gap: 6 }}>
+        {Array.from({ length: step.rounds }, (_, i) => {
+          const log = done.find((l) => l.setIndex === i)
+          const cur = i === step.round
+          return (
+            <div key={i} className="card tight" style={{ flex: 1, textAlign: 'center', padding: '6px 4px', ...(cur ? { border: '2px solid var(--accent)', background: 'rgba(200,242,90,0.12)' } : log ? {} : { background: 'transparent', borderStyle: 'dashed' }) }}>
+              <div className="small" style={{ color: cur ? 'var(--accent)' : 'var(--muted)' }}>Set {i + 1}{cur ? ' · now' : ''}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{log ? `${log.reps} ✓` : cur ? `${goal}` : '—'}</div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="card between" style={{ gap: 12 }}>
+        <div className="ring" style={{ width: 84, height: 84, background: `conic-gradient(var(--accent) 0 ${Math.min(100, (elapsed / expected) * 100)}%, var(--line) 0 100%)` }}>
+          <div style={{ width: 70, height: 70 }}>
+            <div className="big-num" style={{ fontSize: 22 }}>{fmtClock(elapsed)}</div>
+            <div className="small muted" style={{ fontSize: 10.5 }}>of ~{fmtClock(expected)}</div>
+          </div>
+        </div>
+        <div style={{ flex: 1 }}>
+          <div className="small muted">Tempo 3-1-1 · rep {Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}</div>
+          <div className="big-num" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 2 }}>{elapsed < expected + 1 ? cue : 'Finish set'}</div>
+        </div>
+      </div>
+
+      <div className="between">
+        <div className="stepper" style={{ flex: 1 }}>
+          <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight'}>−</button>
+          <div className="val" style={{ fontSize: 16 }}>{formatLoad(ex.load, settings, load)}</div>
+          <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight'}>+</button>
+        </div>
+      </div>
+
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div style={{ flex: 1 }}>
+          <div className="small muted" style={{ marginBottom: 6 }}>Reps</div>
+          <div className="stepper">
+            <button onClick={() => setReps((r) => Math.max(0, r - 1))} aria-label="Fewer reps">−</button>
+            <span className="val">{reps}</span>
+            <button onClick={() => setReps((r) => r + 1)} aria-label="More reps">+</button>
+          </div>
+        </div>
+        <div style={{ flex: 1.3 }}>
+          <div className="small muted" style={{ marginBottom: 6 }} id="rir-label">Reps left in tank</div>
+          <div className="pills" role="group" aria-labelledby="rir-label">
+            {[0, 1, 2, 3].map((v) => <button key={v} aria-pressed={rir === v} onClick={() => setRir(v)}>{v === 3 ? '3+' : v}</button>)}
+          </div>
+        </div>
+      </div>
+
+      <button className="btn primary" style={{ marginTop: 'auto' }} onClick={logSet}><IconCheck /> Set done</button>
+    </>
+  )
+}
+
+function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: Extract<Step, { kind: 'rest' }>; settings: Settings; setActive: (a: ActiveSession) => void; onDone: () => void }) {
+  const now = useNow(200)
+  const endsAt = a.restEndsAt ?? now + step.sec * 1000
+  const left = Math.max(0, (endsAt - now) / 1000)
+  const total = Math.max(step.sec, left)
+  const nw = nextWork(a, a.idx)
+  const last = a.logs[a.logs.length - 1]
+  const beeped = useRef<number>(-1)
+  const finished = useRef(false)
+
+  useEffect(() => {
+    const s = Math.ceil(left)
+    if (left > 0 && s <= 3 && s !== beeped.current) {
+      beeped.current = s
+      if (settings.sound) beep(740, 120)
+    }
+    if (left <= 0 && !finished.current) {
+      finished.current = true
+      if (settings.sound) beep(1046, 380, 0.3)
+      buzz([200, 80, 200])
+      onDone()
+    }
+  }, [left, settings.sound, onDone])
+
+  const nex = nw ? exercise(nw.slot.exerciseId) : null
+  const label = step.reason === 'switch' ? 'Switch' : step.reason === 'transition' ? 'Next exercise' : 'Rest'
+  return (
+    <>
+      {last && (
+        <div className="card tight between">
+          <span className="small muted">Logged · {exercise(last.exerciseId).name.split(' (')[0]}</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>{formatLoad(exercise(last.exerciseId).load, settings, last.load)} × {last.reps} · {last.rir === 3 ? '3+' : last.rir} in tank</span>
+        </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '18px 0 4px' }}>
+        <div className="ring" style={{ width: 236, height: 236, background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
+          <div style={{ width: 212, height: 212, background: 'var(--bg)' }}>
+            <div className="muted" style={{ fontSize: 13 }}>{label}</div>
+            <div className="big-num" style={{ fontSize: 64, letterSpacing: -1 }}>{fmtClock(left)}</div>
+            <div className="muted" style={{ fontSize: 13 }}>of {fmtClock(step.sec)} · beeps at 0:03</div>
+          </div>
+        </div>
+        <div className="row" style={{ marginTop: 20 }}>
+          <button className="btn" style={{ width: 88 }} onClick={() => setActive({ ...a, restEndsAt: Math.max(Date.now(), endsAt - 15000) })}>−15 s</button>
+          <button className="btn" style={{ width: 88 }} onClick={() => setActive({ ...a, restEndsAt: endsAt + 30000 })}>+30 s</button>
+          <button className="btn" style={{ width: 88, background: 'var(--line)' }} onClick={() => { finished.current = true; onDone() }}>Skip</button>
+        </div>
+      </div>
+      {nw && nex && (
+        <>
+          <div className="section-label">Up next</div>
+          <div className="card ex-row">
+            <div className="thumb"><Demo demo={nex.demo} still={0.35} label="" crop /></div>
+            <div style={{ flex: 1 }}>
+              <div className="name">Set {nw.round + 1} · {nex.name}</div>
+              <div className="sub">{formatLoad(nex.load, settings, a.loads[nex.id])} × {a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin} · {setupHint(nex.load, settings, a.loads[nex.id])}</div>
+            </div>
+          </div>
+        </>
+      )}
+      <div className="card small muted" style={{ marginTop: 'auto' }}>
+        Tip: {nex?.cues[2] ?? nex?.cues[0] ?? 'Breathe and get ready.'}
+      </div>
+    </>
+  )
+}
+
+function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings; onDone: () => void }) {
+  const [saving, setSaving] = useState(true)
+  useEffect(() => {
+    let alive = true
+    if (saved.has(a.sessionId)) { setSaving(false); return }
+    saved.add(a.sessionId)
+    finishSession(a, settings).finally(() => alive && setSaving(false))
+    return () => { alive = false }
+  }, [a, settings])
+  const [endedAt] = useState(() => Date.now())
+  const mins = Math.round((endedAt - a.startedAt) / 60000)
+  const byEx = [...new Set(a.logs.map((l) => l.exerciseId))]
+  return (
+    <main className="screen">
+      <div className="eyebrow">Workout complete</div>
+      <h1>Nice work.</h1>
+      <div className="row">
+        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{a.logs.length}</div><div className="small muted">sets</div></div>
+        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{mins}</div><div className="small muted">minutes</div></div>
+        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{byEx.length}</div><div className="small muted">exercises</div></div>
+      </div>
+      <div className="scroll">
+        {byEx.map((id) => {
+          const ex = exercise(id)
+          const logs = a.logs.filter((l) => l.exerciseId === id)
+          return (
+            <div key={id} className="card tight">
+              <div className="name" style={{ fontWeight: 600 }}>{ex.name}</div>
+              <div className="small muted" style={{ marginTop: 2 }}>{logs.map((l) => `${formatLoad(ex.load, settings, l.load)} × ${l.reps}`).join(' · ')}</div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="small muted">{saving ? 'Saving and working out next targets…' : 'Saved. Next targets are on the Today screen.'}</div>
+      <button className="btn primary" onClick={onDone} disabled={saving}>Done</button>
+    </main>
+  )
+}

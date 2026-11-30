@@ -1,0 +1,51 @@
+# Home Gym
+
+An offline-first PWA that plans muscle-growth workouts around the equipment in my home gym, tells me what to lift and how heavy, times every set and rest, and shows an animated demo of each move.
+
+## Equipment it plans for
+
+- PowerBlock Elite EXP (Stage 1: 5–50 lb per hand; Stage 2/3 selectable)
+- Adjustable bench with leg attachment, squat stands
+- Standard straight bar and EZ curl bar, plates (4 × 2.5 kg, 2 × 5 kg by default)
+- Power tower (pull-up bar, dip bars, knee-raise station, push-up handles)
+
+All of it is editable on the **Gear** tab.
+
+## What it does
+
+- **4-day upper/lower split** for hypertrophy (Upper A, Lower A, Upper B, Lower B), rotating automatically.
+- **Session length from 20 to 120 min.** The planner refits the day: main lifts keep ≥ 3 sets and ≥ 2:00 rest; isolation sets are trimmed first, then opposing lifts become supersets, then work moves to the next day of the same type. Long sessions add a useful extra, then longer rest, and report spare time instead of adding junk volume.
+- **Progressive overload engine** (double progression): reps climb inside the range; when every set hits the top with ≥ 1 rep in reserve, load goes up one real step (PowerBlock +2.5 lb, bars +5 kg after two top sessions in a row). Two stalled sessions drop the load ~10%. At the equipment cap the rep ceiling stretches instead.
+- **Guided session player**: animated demo, tempo-paced set timer (3-1-1), rest countdown with beeps and vibration, screen kept awake, reps + reps-in-reserve logging, in-session swaps.
+- **Progress**: estimated-max trend per lift, hard sets per muscle this week vs. target, best sets, history.
+- **Offline and private**: everything is stored on the device (IndexedDB). Export/restore a JSON backup from the Gear tab.
+
+## Stack
+
+Vite + React + TypeScript · vite-plugin-pwa (Workbox) · Dexie (IndexedDB) · Vitest. Exercise demos are an animated SVG figure driven by per-exercise keyframes (`src/demo`).
+
+```
+src/domain   pure logic: exercises, program, equipment loads, overload engine, session-length fitting (+ tests)
+src/demo     animated exercise figure
+src/ui       screens
+src/session.ts  session steps, saving, next targets
+```
+
+## Develop
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # domain tests
+npm run build      # production build in dist/
+```
+
+## Deploy to Vercel
+
+1. In Vercel, **Add New → Project → Import Git Repository** and pick `home-gym-pwa` (give the Vercel GitHub app access to the repo if it isn't listed).
+2. Vercel detects Vite from `vercel.json`; keep the defaults and click **Deploy**.
+3. Every push to `main` redeploys; pull requests get preview URLs.
+
+## Install on a phone
+
+Open the deployed URL, then **Share → Add to Home Screen** (iPhone, Safari) or **Install app** (Android, Chrome). Open it from the home screen once while online; after that it works offline.

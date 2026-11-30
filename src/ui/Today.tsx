@@ -1,0 +1,100 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { db } from '../db'
+import { formatLoad } from '../domain/equipment'
+import { exercise } from '../domain/exercises'
+import { initialState } from '../domain/overload'
+import { day, WEEK_LABELS } from '../domain/program'
+import { planSets } from '../domain/timefit'
+import type { ProgressState, Settings, Slot } from '../domain/types'
+import { Demo } from '../demo/Demo'
+import { fmtClock, unlockAudio } from '../lib/device'
+import { startSession, type ActiveSession } from '../session'
+import { IconChevron, IconClock, IconPlay, IconUp } from './Icons'
+import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
+
+export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number }) {
+  const ex = exercise(slot.exerciseId)
+  const p = progress ?? initialState(slot, settings)
+  const up = p.note?.startsWith('Up to the next weight')
+  return (
+    <div className="card tight ex-row">
+      <div className="thumb"><Demo demo={ex.demo} still={0.35} label="" crop /></div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="name">{ex.name}</div>
+        <div className="sub">{slot.sets} × {slot.repMin}–{slot.repMax}{ex.perSide ? ' each side' : ''} · {fmtClock(restSec)} rest</div>
+      </div>
+      <div className="load">
+        <div>{formatLoad(ex.load, settings, p.load)}</div>
+        {up ? <span className="tag up">↑ new weight</span> : p.note ? <span className="small muted">{p.note.split(' — ')[0].replace('Same weight', 'same')}</span> : null}
+      </div>
+    </div>
+  )
+}
+
+export function Today(props: { settings: Settings; onPickTime: () => void; onStart: (a: ActiveSession) => void }) {
+  const info = useToday()
+  if (!info) return <main className="screen" aria-busy="true" />
+  return <TodayFor key={info.dayId} info={info} {...props} />
+}
+
+function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; settings: Settings; onPickTime: () => void; onStart: (a: ActiveSession) => void }) {
+  const { dayId, scheduled, doneToday } = info
+  const minutes = todaysMinutes(settings.defaultMinutes)
+  const plan = usePlan(dayId, minutes)
+  const t = day(dayId)
+  const progress = useLiveQuery(() => db.progress.toArray(), []) ?? []
+  const pmap = Object.fromEntries(progress.map((p) => [p.exerciseId, p]))
+  const ups = plan.blocks.flatMap((b) => b.items).filter((s) => pmap[s.exerciseId]?.note?.startsWith('Up to the next weight')).length
+  const dow = WEEK_LABELS.find(([d]) => d === new Date().getDay())?.[1]
+  const [starting, setStarting] = useState(false)
+
+  const start = async () => {
+    unlockAudio()
+    setStarting(true)
+    onStart(await startSession(plan, settings))
+  }
+
+  return (
+    <main className="screen">
+      <div>
+        <div className="eyebrow">{scheduled ? dow : doneToday ? `${dow} · next workout` : `${dow} · rest day — next up`}</div>
+        <div className="between" style={{ marginTop: 4 }}>
+          <h1>{t.name}</h1>
+          <button className="chip" onClick={onPickTime} aria-label={`Change session length, now about ${Math.round(plan.estimatedSec / 60)} minutes`}>
+            <IconClock /> ~{Math.round(plan.estimatedSec / 60)} min <IconChevron />
+          </button>
+        </div>
+        <div className="eyebrow" style={{ marginTop: 4 }}>{plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · {planSets(plan)} sets · {t.bias}</div>
+      </div>
+
+      {doneToday && (
+        <div className="card good small" style={{ fontSize: 13 }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>
+      )}
+      {ups > 0 && (
+        <div className="card row">
+          <IconUp />
+          <div className="small" style={{ fontSize: 13, color: '#d5dae0' }}>{ups} {ups === 1 ? 'lift goes' : 'lifts go'} up today — you hit the top of the range last time.</div>
+        </div>
+      )}
+      {plan.deferred.length > 0 && (
+        <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name).join(', ')} moved to your next {t.group} day.</div>
+      )}
+
+      <div className="scroll">
+        {plan.blocks.map((b, i) =>
+          b.items.length > 1 ? (
+            <div key={i} className="superset-group">
+              <span className="tag superset" style={{ alignSelf: 'flex-start' }}>Superset · {b.sets} rounds · {fmtClock(b.restSec)} rest after both</span>
+              {b.items.map((s) => <ExerciseRow key={s.exerciseId} slot={s} settings={settings} progress={pmap[s.exerciseId]} restSec={b.restSec} />)}
+            </div>
+          ) : (
+            <ExerciseRow key={i} slot={b.items[0]} settings={settings} progress={pmap[b.items[0].exerciseId]} restSec={b.restSec} />
+          ),
+        )}
+      </div>
+
+      <button className="btn primary" onClick={start} disabled={starting}><IconPlay /> Start workout</button>
+    </main>
+  )
+}

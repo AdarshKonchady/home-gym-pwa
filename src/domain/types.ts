@@ -1,0 +1,103 @@
+export type Muscle =
+  | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps'
+  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs'
+
+export type Pattern = 'push' | 'pull' | 'squat' | 'hinge' | 'lunge' | 'arms' | 'raise' | 'legs' | 'calves' | 'core'
+
+/** How a lift is loaded. Drives load steps and formatting. */
+export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'bodyweight'
+
+export type DemoKey =
+  | 'bench-flat' | 'bench-incline' | 'pushup' | 'pullup' | 'chinup' | 'ohp-seated' | 'row-one-arm' | 'row-chest-supported'
+  | 'curl-ez' | 'curl-incline' | 'dip' | 'skull-crusher' | 'lateral-raise'
+  | 'goblet-squat' | 'split-squat' | 'rdl' | 'rdl-single' | 'step-up' | 'reverse-lunge'
+  | 'leg-curl' | 'leg-extension' | 'calf-raise' | 'knee-raise' | 'leg-raise'
+
+export interface Exercise {
+  id: string
+  name: string
+  kind: 'compound' | 'isolation'
+  pattern: Pattern
+  load: LoadKind
+  primary: Muscle[]
+  secondary: Muscle[]
+  /** Unilateral: reps are per side, load is per hand. */
+  perSide?: boolean
+  /** Starting load in the lift's own unit (lb per hand for PowerBlock, kg added for plates). */
+  startLoad: number
+  cues: string[]
+  demo: DemoKey
+  swaps: string[]
+}
+
+export interface Slot {
+  exerciseId: string
+  sets: number
+  repMin: number
+  repMax: number
+  restSec: number
+}
+
+export interface DayTemplate {
+  id: string
+  name: string
+  group: 'upper' | 'lower'
+  bias: string
+  slots: Slot[]
+  /** Added only when there is spare time, in order. */
+  extras: Slot[]
+}
+
+export interface Settings {
+  pbStage: 1 | 2 | 3
+  /** Plate size in kg -> count owned. */
+  plates: Record<string, number>
+  barKg: number | null
+  ezKg: number | null
+  defaultMinutes: number
+  sound: boolean
+  setupDone: boolean
+}
+
+/** One block of a planned session: a single exercise or a superset pair. */
+export interface PlanBlock {
+  items: Slot[]
+  sets: number
+  restSec: number
+}
+
+export interface SessionPlan {
+  dayId: string
+  targetMinutes: number
+  estimatedSec: number
+  warmupSec: number
+  blocks: PlanBlock[]
+  deferred: Slot[]
+  added: string[]
+  /** Minutes left unused because more sets would not help growth. */
+  spareMinutes: number
+  tooShort: boolean
+}
+
+export interface SetLog {
+  id?: number
+  sessionId: number
+  exerciseId: string
+  setIndex: number
+  load: number
+  reps: number
+  rir: number
+  at: number
+}
+
+export interface ProgressState {
+  exerciseId: string
+  load: number
+  /** Rep goal per set for next session. */
+  repGoal: number[]
+  stallCount: number
+  topStreak: number
+  lastTotalReps: number
+  resets: number
+  note?: string
+}
