@@ -104,7 +104,9 @@ describe('session-length safety', () => {
           const firstSmall = p.blocks.findIndex((b) => !isCompoundBlock(b))
           if (firstSmall >= 0) expect(p.blocks.slice(firstSmall).some(isCompoundBlock)).toBe(false)
         }
-        expect(mainLifts(day(id)).every((x) => p.blocks.some((b) => b.items.some((s) => s.exerciseId === x)))).toBe(true)
+        // a main lift stays, or on a short day its two-legged version stands in for it
+        const kept = (x: string) => [x, ...(p.swapped ?? []).filter((w) => w.from === x).map((w) => w.to)]
+        expect(mainLifts(day(id)).every((x) => p.blocks.some((b) => b.items.some((s) => kept(x).includes(s.exerciseId))))).toBe(true)
         expect(planSets(p)).toBeGreaterThan(0)
       }
     }
