@@ -210,13 +210,22 @@ function choose(full: Draft, mainIds: string[], extras: Slot[], target: number, 
 /** Bring back moved lifts (most important first) at 2 sets while they still fit. */
 function refill(chosen: Draft, target: number): Draft {
   let d = clone(chosen)
-  for (const slot of [...chosen.deferred].reverse()) {
+  const left = [...chosen.deferred].reverse()
+  const used = new Set<string>()
+  const take = (trial: Draft, ids: string[]) => { trial.deferred = trial.deferred.filter((x) => !ids.includes(x.exerciseId)); ids.forEach((id) => used.add(id)) }
+  for (const slot of left) {
+    if (used.has(slot.exerciseId)) continue
+    // spare minutes go to two small lifts back to back when they work different muscles
+    const partner = isCompound(slot) ? undefined : left.find((o) => o !== slot && !used.has(o.exerciseId) && !isCompound(o) && !clash(slot, o))
+    if (partner) {
+      const items = [{ ...slot, sets: 2 }, { ...partner, sets: 2 }]
+      const trial = clone(d)
+      trial.blocks.push({ items, sets: 2, restSec: pairedRest(items) })
+      if (draftSec(trial) <= target) { take(trial, [slot.exerciseId, partner.exerciseId]); d = trial; continue }
+    }
     const trial = clone(d)
     trial.blocks.push({ items: [{ ...slot, sets: 2 }], sets: 2, restSec: slot.restSec })
-    trial.deferred = trial.deferred.filter((x) => x.exerciseId !== slot.exerciseId)
-    if (draftSec(trial) <= target) d = trial
-    // a big lift that can't come back keeps the small ones out too, so the day stays on compounds
-    else if (isCompound(slot)) break
+    if (draftSec(trial) <= target) { take(trial, [slot.exerciseId]); d = trial }
   }
   return d
 }
@@ -228,6 +237,35 @@ function refill(chosen: Draft, target: number): Draft {
  * `carried` are lifts an earlier short session moved on: they come back first when time is short.
  */
 export function fitSession(t: DayTemplate, minutes: number, carried: Slot[] = []): SessionPlan {
+  const plan = fitPlain(t, minutes, carried)
+  const quick = quickerDay(t)
+  if (!quick || draftSec(fullDraft(t)) <= minutes * 60) return plan
+  const alt = fitPlain(quick.t, minutes, carried)
+  const moves = (p: SessionPlan) => p.blocks.reduce((n, b) => n + b.items.length, 0)
+  if (alt.tooShort || planSets(alt) < planSets(plan) || (planSets(alt) === planSets(plan) && moves(alt) <= moves(plan))) return plan
+  return { ...alt, dayId: t.id, swapped: quick.swapped }
+}
+
+/**
+ * One-legged lifts take twice as long. When a day has more than one, every one after the first
+ * can become the two-legged version of the same move (same pattern, no extra gear) on a short day.
+ */
+export function quickerDay(t: DayTemplate): { t: DayTemplate; swapped: { from: string; to: string }[] } | null {
+  const swapped: { from: string; to: string }[] = []
+  let seen = 0
+  const slots = t.slots.map((sl) => {
+    const ex = exercise(sl.exerciseId)
+    if (ex.kind !== 'compound' || !ex.perSide) return sl
+    if (seen++ === 0) return sl
+    const to = ex.swaps.map((id) => exercise(id)).find((x) => x.kind === 'compound' && !x.perSide && x.pattern === ex.pattern && !(x.requires?.length) && !t.slots.some((o) => o.exerciseId === x.id))
+    if (!to) return sl
+    swapped.push({ from: sl.exerciseId, to: to.id })
+    return { ...sl, exerciseId: to.id }
+  })
+  return swapped.length ? { t: { ...t, slots }, swapped } : null
+}
+
+function fitPlain(t: DayTemplate, minutes: number, carried: Slot[] = []): SessionPlan {
   const full = fullDraft(t)
   const mainIds = mainLifts(t)
   const target = minutes * 60

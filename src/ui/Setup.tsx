@@ -175,8 +175,13 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
 
       <div className="card">
         <div className="between"><h2>Default session length</h2><span style={{ fontWeight: 700 }}>{s.defaultMinutes} min</span></div>
+        <div className="presets" role="group" aria-label="Quick lengths">
+          {[20, 25, 30, 45, 60].map((m) => (
+            <button key={m} type="button" className={`chip preset${m === s.defaultMinutes ? ' on' : ''}`} aria-pressed={m === s.defaultMinutes} onClick={() => update({ defaultMinutes: m })}>{m}</button>
+          ))}
+        </div>
         <input type="range" min={20} max={120} step={5} value={s.defaultMinutes} onChange={(e) => update({ defaultMinutes: Number(e.target.value) })} aria-label="Default session length in minutes" style={{ marginTop: 8 }} />
-        <div className="small muted">You can change it for any single day from the Today screen.</div>
+        <div className="small muted">Workouts are built for 20–30 minutes; longer days add sets and extras. You can change it for any single day from the Today screen.</div>
       </div>
 
       <label className="card toggle">

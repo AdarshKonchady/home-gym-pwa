@@ -94,13 +94,19 @@ describe('weekly volume', () => {
 })
 
 describe('session-length safety', () => {
-  it('a short session never keeps small lifts while a big one waits for another day', () => {
+  it('when a big lift waits for another day, small lifts only fill the minutes left after every big lift', () => {
     for (const id of ['upper-a', 'lower-a', 'upper-b', 'lower-b']) {
       for (let m = 20; m <= 90; m += 5) {
         const p = fitSession(day(id), m)
         const compoundWaiting = p.deferred.some((s) => exercise(s.exerciseId).kind === 'compound')
-        if (compoundWaiting) expect(p.blocks.every((b) => b.items.every((s) => exercise(s.exerciseId).kind === 'compound'))).toBe(true)
-        expect(mainLifts(day(id)).every((x) => p.blocks.some((b) => b.items.some((s) => s.exerciseId === x)))).toBe(true)
+        const isCompoundBlock = (b: (typeof p.blocks)[number]) => b.items.some((s) => exercise(s.exerciseId).kind === 'compound')
+        if (compoundWaiting) {
+          const firstSmall = p.blocks.findIndex((b) => !isCompoundBlock(b))
+          if (firstSmall >= 0) expect(p.blocks.slice(firstSmall).some(isCompoundBlock)).toBe(false)
+        }
+        // a main lift stays, or on a short day its two-legged version stands in for it
+        const kept = (x: string) => [x, ...(p.swapped ?? []).filter((w) => w.from === x).map((w) => w.to)]
+        expect(mainLifts(day(id)).every((x) => p.blocks.some((b) => b.items.some((s) => kept(x).includes(s.exerciseId))))).toBe(true)
         expect(planSets(p)).toBeGreaterThan(0)
       }
     }
@@ -122,5 +128,13 @@ describe('saved settings', () => {
     expect(s.trainDays).toEqual([0, 2, 4, 6])
     expect(s.foosballDays).toEqual([3])
     expect(s.carePhase).toBe('speed')
+  })
+  it('sessions default to 30 minutes, and the old 45-minute default moves to 30 once', () => {
+    expect(DEFAULT_SETTINGS.defaultMinutes).toBe(30)
+    expect(migrateSettings({ defaultMinutes: 45 }).defaultMinutes).toBe(30)
+    expect(migrateSettings({ defaultMinutes: 60 }).defaultMinutes).toBe(60)
+    const kept = migrateSettings({ defaultMinutes: 45, minutesV: 2 })
+    expect(kept.defaultMinutes).toBe(45)
+    expect(migrateSettings({ defaultMinutes: 7 }).defaultMinutes).toBe(20)
   })
 })

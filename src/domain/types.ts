@@ -103,6 +103,8 @@ export interface Settings {
   /** When the current care phase started (ms). */
   carePhaseSince: number | null
   defaultMinutes: number
+  /** Version of the session-length default the settings were migrated to. */
+  minutesV?: number
   sound: boolean
   voice: boolean
   /** Triceps-care add-on: extra routine, pain checks, dips swapped out. */
@@ -132,6 +134,8 @@ export interface SessionPlan {
   /** Minutes left unused because more sets would not help growth. */
   spareMinutes: number
   tooShort: boolean
+  /** One-legged lifts swapped for a two-legged version of the same move to fit a short session. */
+  swapped?: { from: string; to: string }[]
   /** Training-cycle context the plan was built for. */
   cycle?: CycleInfo
 }
