@@ -214,10 +214,11 @@ export const BUILT_IN_GEAR: { id: GearId; name: string; detail: string }[] = [
   { id: 'leg', name: 'Bench leg attachment', detail: 'Leg curl and leg extension' },
   { id: 'tower', name: 'Power tower', detail: 'Pull-ups, chin-ups, dips, knee raises' },
   { id: 'stands', name: 'Squat stands', detail: 'Barbell back squat' },
+  { id: 'treadmill', name: 'Treadmill', detail: 'Warm-up walks and easy rest-day walks' },
 ]
 
 export const GEAR_NAMES: Record<string, string> = {
-  bench: 'adjustable bench', leg: 'leg attachment', tower: 'power tower', stands: 'squat stands',
+  bench: 'adjustable bench', leg: 'leg attachment', tower: 'power tower', stands: 'squat stands', treadmill: 'treadmill',
   bar: 'straight bar', ez: 'EZ bar', handles: 'spin-lock handles',
 }
 

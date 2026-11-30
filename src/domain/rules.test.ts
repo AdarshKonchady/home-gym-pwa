@@ -5,7 +5,7 @@ import { applyCycle, cycleInfo, mondayOf } from './cycle'
 import { exercise, registerCustomExercises, hasExercise } from './exercises'
 import { afterDeload, initialState, nextTarget } from './overload'
 import { baseDay, day, setProgramOverrides } from './program'
-import { fitSession, mainLifts, planSets } from './timefit'
+import { fitSession, mainLifts, planSets, SHORT_WARMUP_SEC, treadmillWalkSec } from './timefit'
 import { DEFAULT_SETTINGS } from './defaults'
 import type { Exercise, Settings, SetLog, Slot } from './types'
 import { buildSteps } from '../session'
@@ -87,6 +87,13 @@ describe('warm-up sets', () => {
     const warm = steps.filter((s) => s.kind === 'warmup')
     expect(warm.every((s) => s.kind === 'warmup' && s.slot.exerciseId === 'db-bench')).toBe(true)
     expect(warm.length).toBe(1)
+  })
+  it('with a treadmill the session opens with a brisk walk inside the warm-up time', () => {
+    const plan = fitSession(day('upper-a'), 60)
+    expect(buildSteps({ ...plan, walkSec: treadmillWalkSec(plan.warmupSec) })[0]).toEqual({ kind: 'rest', sec: 120, reason: 'walk' })
+    expect(buildSteps(plan)[0].kind).not.toBe('rest')
+    expect(treadmillWalkSec(SHORT_WARMUP_SEC)).toBeLessThanOrEqual(SHORT_WARMUP_SEC)
+    expect(treadmillWalkSec(0)).toBe(0)
   })
   it('lower days warm up both loaded main lifts', () => {
     const warm = buildSteps(fitSession(day('lower-a'), 60)).filter((s) => s.kind === 'warmup')

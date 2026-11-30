@@ -4,7 +4,8 @@ import { db } from '../db'
 import { applyCare, armsForGameNight, day, DAYS, isCareDay, isExtraDay, plannedDay, ROTATION, scheduleWeek, WEEK_LABELS } from '../domain/program'
 import { swapInto, swappedDays, type SwapResult, type Week } from '../domain/focus'
 import { applyCycle, cycleInfo, mondayOf } from '../domain/cycle'
-import { fitSession } from '../domain/timefit'
+import { fitSession, treadmillWalkSec } from '../domain/timefit'
+import { hasGear } from '../domain/equipment'
 import type { CycleInfo, SessionPlan, Settings, Slot } from '../domain/types'
 
 export { applyCare }
@@ -158,7 +159,9 @@ export function usePlan(dayId: string, minutes: number, settings: Settings): Ses
   const planned = plannedDay(dayId, settings)
   const base = dayId === 'arms' && settings.foosballDays.includes(new Date().getDay()) ? armsForGameNight(planned) : planned
   const t = applyCycle(base, cycle, new Set(ctx?.stalled ?? []))
-  return { ...fitSession(t, minutes, cycle.deload ? [] : carried), cycle }
+  const plan = fitSession(t, minutes, cycle.deload ? [] : carried)
+  const walkSec = hasGear(settings, 'treadmill') && !isCareDay(dayId) ? treadmillWalkSec(plan.warmupSec) : 0
+  return { ...plan, ...(walkSec ? { walkSec } : {}), cycle }
 }
 
 export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Longer rest'

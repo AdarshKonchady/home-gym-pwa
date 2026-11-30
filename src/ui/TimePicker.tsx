@@ -54,7 +54,7 @@ export function TimePicker({ settings }: { settings: Settings }) {
           <div key={r.slot.exerciseId} className="card tight between">
             <div>
               <div style={{ fontSize: 14, fontWeight: 600, color: r.moved ? 'var(--faint)' : undefined }}>{exercise(r.slot.exerciseId).name}</div>
-              <div className="small muted" style={{ marginTop: 2 }}>{r.moved ? 'moved to your next session of this type' : `${r.slot.sets} × ${r.slot.repMin}–${r.slot.repMax} · ${fmtClock(r.slot.restSec)} rest`}</div>
+              <div className="small muted" style={{ marginTop: 2 }}>{r.moved ? 'comes first in your next workout of this kind' : `${r.slot.sets} × ${r.slot.repMin}–${r.slot.repMax} · ${fmtClock(r.slot.restSec)} rest`}</div>
             </div>
             <span className={`tag ${tagClass[r.tag]}`}>{r.tag}</span>
           </div>

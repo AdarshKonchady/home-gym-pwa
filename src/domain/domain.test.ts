@@ -3,7 +3,7 @@ import { barLoads, legLoads, powerblockSettings, stepUp, stepDown, platesPerSide
 import { exercise } from './exercises'
 import { nextTarget, initialState } from './overload'
 import { DAYS, day } from './program'
-import { fitSession, planSets, shortestMinutes, mainLifts, MIN_COMPOUND_REST } from './timefit'
+import { fitSession, planSets, shortestMinutes, mainLifts, MIN_COMPOUND_REST, sameLiftRest } from './timefit'
 import { DEFAULT_SETTINGS } from './defaults'
 import type { Settings, SetLog, Slot } from './types'
 
@@ -111,7 +111,7 @@ describe('session-length fitting', () => {
     const p = fitSession(ua, 120)
     const full = fitSession(ua, 60)
     expect(full.blocks.length).toBeGreaterThanOrEqual(6)
-    expect(planSets(full)).toBe(21)
+    expect(planSets(full)).toBe(ua.slots.reduce((n, s) => n + s.sets, 0))
     expect(p.estimatedSec).toBeGreaterThan(full.estimatedSec)
   })
   it('every day fits in 20 minutes', () => {
@@ -137,12 +137,13 @@ describe('session-length fitting', () => {
       expect(fitSession(d, m).estimatedSec).toBeLessThanOrEqual(m * 60)
     }
   })
-  it('main lifts keep at least 3 sets and 2:00 rest; isolation is cut before compounds', () => {
+  it('main lifts keep at least 3 sets, compound lifts 2:00 before their next set; isolation is cut before compounds', () => {
     for (const d of DAYS) for (let m = 20; m <= 120; m += 5) {
       const p = fitSession(d, m)
       const compoundBlocks = p.blocks.filter((b) => b.items.some((s) => exercise(s.exerciseId).kind === 'compound'))
       p.blocks.filter((b) => b.items.some((s) => mainLifts(d).includes(s.exerciseId))).forEach((b) => expect(b.sets).toBeGreaterThanOrEqual(3))
-      compoundBlocks.forEach((b) => expect(b.restSec).toBeGreaterThanOrEqual(MIN_COMPOUND_REST))
+      compoundBlocks.forEach((b) => b.items.filter((s) => exercise(s.exerciseId).kind === 'compound')
+        .forEach((s) => expect(sameLiftRest(b, s)).toBeGreaterThanOrEqual(MIN_COMPOUND_REST)))
       const main = mainLifts(d)
       p.deferred.forEach((s) => expect(main).not.toContain(s.exerciseId))
       if (p.deferred.some((s) => exercise(s.exerciseId).kind === 'compound')) {
@@ -150,12 +151,48 @@ describe('session-length fitting', () => {
       }
     }
   })
-  it('20 min Upper A keeps the two big lifts and moves the rest to a later day', () => {
+  it('20 min Upper A pairs the big lifts and keeps both secondary presses and rows; small lifts take turns', () => {
     const p = fitSession(ua, 20)
     const kept = p.blocks.flatMap((b) => b.items.map((s) => s.exerciseId))
     expect(mainLifts(ua).every((id) => kept.includes(id))).toBe(true)
-    expect(p.blocks.every((b) => b.sets >= 3)).toBe(true)
+    expect(kept).toEqual(expect.arrayContaining(['db-shoulder-press', 'db-row']))
+    expect(p.blocks[0].items.map((s) => s.exerciseId)).toEqual(['db-bench', 'pullup'])
     expect(p.deferred.map((s) => s.exerciseId)).toContain('ez-curl')
+  })
+  it('30 min keeps every Upper A and Upper B exercise, and at least 5 on legs days', () => {
+    for (const id of ['upper-a', 'upper-b', 'lower-a', 'lower-b']) {
+      const d = day(id)
+      const p = fitSession(d, 30)
+      const n = p.blocks.reduce((t, b) => t + b.items.length, 0)
+      if (d.group === 'upper') expect(n).toBe(d.slots.length)
+      else expect(n).toBeGreaterThanOrEqual(5)
+      expect(p.estimatedSec).toBeLessThanOrEqual(30 * 60)
+    }
+  })
+  it('short sessions keep at least 2 sets of every lift they include', () => {
+    for (const d of DAYS) for (const m of [20, 25, 30, 35]) {
+      fitSession(d, m).blocks.forEach((b) => expect(b.sets).toBeGreaterThanOrEqual(2))
+    }
+  })
+  it('paired lifts never share a prime mover, and paired compound lifts never share a movement pattern', () => {
+    for (const d of DAYS) for (let m = 20; m <= 60; m += 5) {
+      for (const b of fitSession(d, m).blocks.filter((x) => x.items.length > 1)) {
+        const [a, c] = b.items.map((s) => exercise(s.exerciseId))
+        expect(a.primary[0]).not.toBe(c.primary[0])
+        if (a.kind === 'compound' && c.kind === 'compound') expect(a.pattern).not.toBe(c.pattern)
+      }
+    }
+  })
+  it('small lifts take turns: a lift carried from last time comes in ahead of today\'s own', () => {
+    const ub = day('upper-b')
+    const plain = fitSession(ub, 25)
+    const curl = { exerciseId: 'ez-curl', sets: 2, repMin: 8, repMax: 12, restSec: 75 }
+    const turn = fitSession(ub, 25, [curl])
+    expect(plain.blocks.some((b) => b.items.some((s) => s.exerciseId === 'ez-curl'))).toBe(false)
+    expect(turn.blocks.some((b) => b.items.some((s) => s.exerciseId === 'ez-curl'))).toBe(true)
+    expect(turn.added).toContain('ez-curl')
+    expect(turn.deferred.map((s) => s.exerciseId)).not.toContain('ez-curl')
+    expect(turn.estimatedSec).toBeLessThanOrEqual(25 * 60)
   })
   it('long sessions add extras, then report spare time instead of filler sets', () => {
     const p = fitSession(ua, 120)
