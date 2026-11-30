@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { DemoKey } from '../domain/types'
 import { add, backward, ease, forward, FARM, ik, lerp, lerp2, liftFirst, lower, lowerFirst, P, phase, SHIN, THIGH, TORSO, UARM, upper, type Pt } from './geometry'
-import { C, dot, floor, line, person, rect, shadow, taper, type Frame, type Joints } from './render'
+import { C, dot, floor, line, person, rect, shadeBlob, shadeLimb, shadow, taper, type Frame, type Joints } from './render'
 
 const faceOf = (torsoAngle: number): Pt => {
   const r = ((torsoAngle - 90) * Math.PI) / 180
@@ -460,6 +460,7 @@ function lateralRaise(u: number): ReactNode[] {
     const elbow = P(sh, a, UARM)
     const hand = P(elbow, a + side * lerp(8, 4, t) * -1, FARM - 2)
     out.push(...taper(sh, elbow, 7.5, 5.8, C.skin, C.skinLine), ...taper(elbow, hand, 5.8, 4.3, C.skin, C.skinLine))
+    out.push(...shadeBlob('shoulders', sh, 9), ...shadeLimb('forearms', elbow, hand, 5))
     out.push(rect(add(hand, [side * 4, 0]), 20, 18, C.eq, C.eqHi, 3), dot(hand, 5.6, C.skinLine), dot(hand, 4.4, C.skin))
   }
   out.push(...frontHead(cx, shY))
@@ -489,6 +490,7 @@ function forearmRotation(u: number): ReactNode[] {
     out.push(...taper(sh, elbow, 7.5, 6.2, C.skin, C.skinLine))
     // forearm pointing toward the viewer: a short, wide segment ending in the fist
     out.push(...taper(elbow, hand, 6.4, 6.8, C.skin, C.skinLine))
+    out.push(...shadeBlob('forearms', lerp2(elbow, hand, 0.45), 6.5), ...shadeBlob('shoulders', sh, 8))
     out.push(line(hand, tip, 6, C.eqHi), line(hand, tip, 4, C.steel))
     const n: Pt = [Math.cos((base - 90) * Math.PI / 180), -Math.sin((base - 90) * Math.PI / 180)]
     out.push(<polygon key={`plate${side}`} points={[[tip[0] + n[0] * 14, tip[1] + n[1] * 14], [tip[0] - n[0] * 14, tip[1] - n[1] * 14]].map(([x, y]) => `${x},${y}`).join(' ')} stroke={C.eqHi} strokeWidth={9} strokeLinecap="round" fill="none" />)

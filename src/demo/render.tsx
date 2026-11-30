@@ -53,6 +53,10 @@ function blob(m: Muscle, c: Pt, r: number): ReactNode[] {
   return sh ? [<circle key={key()} cx={c[0]} cy={c[1]} r={r} fill={SHADE_COLOR[sh]} opacity={shadeOpacity(sh)} />] : []
 }
 
+/** Shading for the front-view figures, which draw their own limbs. */
+export const shadeLimb = (m: Muscle, a: Pt, b: Pt, r: number) => belly(m, a, b, 0, r, 0.1, 0.85)
+export const shadeBlob = (m: Muscle, c: Pt, r: number) => blob(m, c, r)
+
 /** Which side of segment a→b the point p lies on (+1 / -1), or 0 when it is nearly in line. */
 function sideOf(a: Pt, b: Pt, p: Pt, min = 5): number {
   const dx = b[0] - a[0], dy = b[1] - a[1]
