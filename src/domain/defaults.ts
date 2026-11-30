@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   foosballDays: [],
   carePhase: 'calm',
   carePhaseSince: null,
-  defaultMinutes: 45,
+  defaultMinutes: 30,
   sound: true,
   voice: true,
   care: false,
@@ -31,5 +31,11 @@ export function migrateSettings(saved: Partial<Settings>): Settings {
   if (!Array.isArray(s.pbHidden)) s.pbHidden = []
   if (!Array.isArray(s.customGear)) s.customGear = []
   if (typeof s.gear !== 'object' || s.gear == null) s.gear = {}
+  // Sessions are built around 20–30 minutes; the old 45-minute default moves to 30 once.
+  if ((s.minutesV ?? 1) < 2) {
+    if (s.defaultMinutes === 45) s.defaultMinutes = 30
+    s.minutesV = 2
+  }
+  s.defaultMinutes = Math.max(20, Math.min(120, Math.round((Number(s.defaultMinutes) || 30) / 5) * 5))
   return s
 }

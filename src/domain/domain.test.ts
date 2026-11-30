@@ -146,8 +146,10 @@ describe('session-length fitting', () => {
         .forEach((s) => expect(sameLiftRest(b, s)).toBeGreaterThanOrEqual(MIN_COMPOUND_REST)))
       const main = mainLifts(d)
       p.deferred.forEach((s) => expect(main).not.toContain(s.exerciseId))
+      // when a big lift waits, small lifts only use the minutes left after every compound block
       if (p.deferred.some((s) => exercise(s.exerciseId).kind === 'compound')) {
-        expect(p.blocks.every((b) => b.items.every((s) => exercise(s.exerciseId).kind === 'compound'))).toBe(true)
+        const firstIso = p.blocks.findIndex((b) => b.items.every((s) => exercise(s.exerciseId).kind !== 'compound'))
+        if (firstIso >= 0) expect(p.blocks.slice(firstIso).every((b) => b.items.every((s) => exercise(s.exerciseId).kind !== 'compound'))).toBe(true)
       }
     }
   })
@@ -167,6 +169,26 @@ describe('session-length fitting', () => {
       if (d.group === 'upper') expect(n).toBe(d.slots.length)
       else expect(n).toBeGreaterThanOrEqual(5)
       expect(p.estimatedSec).toBeLessThanOrEqual(30 * 60)
+    }
+  })
+  it('short legs days swap a second one-legged lift for its two-legged version, and only when it buys more work', () => {
+    const lb = day('lower-b')
+    const p = fitSession(lb, 25)
+    expect(p.swapped).toEqual([{ from: 'sl-rdl', to: 'db-rdl' }])
+    const kept = p.blocks.flatMap((b) => b.items.map((s) => s.exerciseId))
+    expect(kept).toContain('step-up')
+    expect(kept).toContain('db-rdl')
+    expect(kept).not.toContain('sl-rdl')
+    expect(p.deferred.map((s) => s.exerciseId)).not.toContain('sl-rdl')
+    expect(planSets(p)).toBeGreaterThanOrEqual(10)
+    expect(planSets(fitSession(lb, 20))).toBeGreaterThanOrEqual(8)
+    expect(fitSession(lb, 120).swapped).toBeUndefined()
+    expect(fitSession(day('upper-a'), 25).swapped).toBeUndefined()
+  })
+  it('spare minutes on a short day go to small lifts, two at a time when they work different muscles', () => {
+    for (const d of DAYS) for (const m of [20, 25, 30]) {
+      const p = fitSession(d, m)
+      expect(p.estimatedSec).toBeGreaterThan((m - 6) * 60)
     }
   })
   it('short sessions keep at least 2 sets of every lift they include', () => {

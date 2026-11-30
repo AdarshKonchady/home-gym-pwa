@@ -123,4 +123,12 @@ describe('saved settings', () => {
     expect(s.foosballDays).toEqual([3])
     expect(s.carePhase).toBe('speed')
   })
+  it('sessions default to 30 minutes, and the old 45-minute default moves to 30 once', () => {
+    expect(DEFAULT_SETTINGS.defaultMinutes).toBe(30)
+    expect(migrateSettings({ defaultMinutes: 45 }).defaultMinutes).toBe(30)
+    expect(migrateSettings({ defaultMinutes: 60 }).defaultMinutes).toBe(60)
+    const kept = migrateSettings({ defaultMinutes: 45, minutesV: 2 })
+    expect(kept.defaultMinutes).toBe(45)
+    expect(migrateSettings({ defaultMinutes: 7 }).defaultMinutes).toBe(20)
+  })
 })

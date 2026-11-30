@@ -23,7 +23,17 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; background: var(--bg); }
-body { overscroll-behavior-y: none; }
+body { overscroll-behavior: none; }
+/* Feel like a native app: no text selection, long-press callouts, tap flashes or image dragging. */
+body {
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, input, label, [role='button'] { touch-action: manipulation; }
+img, svg { -webkit-user-drag: none; }
+input, textarea, select, [contenteditable='true'] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+input[type='range'], input[type='checkbox'], input[type='radio'] { -webkit-user-select: none; user-select: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: default; }
 input { font: inherit; color: inherit; }
@@ -60,6 +70,9 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .tag.up, .tag.added, .tag.longer { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .tag.added, .tag.longer { color: var(--accent); background: rgba(200, 242, 90, 0.1); border-color: rgba(200, 242, 90, 0.4); }
 .tag.superset { color: var(--info); background: rgba(142, 197, 255, 0.1); border-color: rgba(142, 197, 255, 0.4); }
+.presets { display: flex; gap: 6px; margin-top: 12px; }
+.chip.preset { flex: 1; justify-content: center; min-height: 40px; padding: 4px 0; font-weight: 600; }
+.chip.preset.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .tag.moved { color: var(--rest); background: rgba(255, 159, 69, 0.1); border-color: rgba(255, 159, 69, 0.4); }
 .tag.trimmed { color: #d5dae0; border-color: #4a535e; }
 

@@ -8,7 +8,8 @@ import { IconClose } from './Icons'
 import { goBack } from '../lib/router'
 import { describeFit, setTodaysMinutes, todaysDay, todaysMinutes, usePlan, useToday } from './plan'
 
-const tagClass: Record<string, string> = { Kept: '', Trimmed: 'trimmed', Superset: 'superset', Moved: 'moved', Added: 'added', 'Longer rest': 'longer' }
+const tagClass: Record<string, string> = { Kept: '', Trimmed: 'trimmed', Superset: 'superset', Moved: 'moved', Added: 'added', 'Longer rest': 'longer', 'Two legs': 'superset' }
+const PRESETS = [20, 25, 30, 45, 60]
 
 export function TimePicker({ settings }: { settings: Settings }) {
   const onClose = () => goBack('/')
@@ -39,6 +40,11 @@ export function TimePicker({ settings }: { settings: Settings }) {
           <div className="big-num" style={{ fontSize: 40 }}>{min}<span style={{ fontSize: 18, color: 'var(--muted)', fontWeight: 600 }}> min</span></div>
           <button className="btn icon" style={{ background: 'var(--card-2)' }} onClick={() => clamp(min + 5)} aria-label="5 minutes more">+</button>
         </div>
+        <div className="presets" role="group" aria-label="Quick lengths">
+          {PRESETS.map((p) => (
+            <button key={p} className={`chip preset${p === min ? ' on' : ''}`} aria-pressed={p === min} onClick={() => clamp(p)}>{p}</button>
+          ))}
+        </div>
         <input type="range" min={20} max={120} step={5} value={min} onChange={(e) => clamp(Number(e.target.value))} aria-label="Session length in minutes" style={{ marginTop: 12 }} />
         <div className="between small muted"><span>20</span><span>70</span><span>120</span></div>
       </div>
@@ -55,6 +61,7 @@ export function TimePicker({ settings }: { settings: Settings }) {
             <div>
               <div style={{ fontSize: 14, fontWeight: 600, color: r.moved ? 'var(--faint)' : undefined }}>{exercise(r.slot.exerciseId).name}</div>
               <div className="small muted" style={{ marginTop: 2 }}>{r.moved ? 'comes first in your next workout of this kind' : `${r.slot.sets} × ${r.slot.repMin}–${r.slot.repMax} · ${fmtClock(r.slot.restSec)} rest`}</div>
+              {r.from && <div className="small muted" style={{ marginTop: 2 }}>Two-legged today instead of {exercise(r.from).name}, so it takes half the time</div>}
             </div>
             <span className={`tag ${tagClass[r.tag]}`}>{r.tag}</span>
           </div>

@@ -164,16 +164,22 @@ export function usePlan(dayId: string, minutes: number, settings: Settings): Ses
   return { ...plan, ...(walkSec ? { walkSec } : {}), cycle }
 }
 
-export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Longer rest'
+export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Longer rest' | 'Two legs'
 
-export interface FitRow { slot: Slot; tag: FitTag; moved: boolean }
+export interface FitRow { slot: Slot; tag: FitTag; moved: boolean; /** The one-legged lift this replaces today. */ from?: string }
 
 /** Compare a fitted plan with the full template for the picker's change list. */
 export function describeFit(plan: SessionPlan, settings: Settings): FitRow[] {
   const t = plannedDay(plan.dayId, settings)
   const rows: FitRow[] = []
   const inPlan = (id: string) => plan.blocks.find((b) => b.items.some((s) => s.exerciseId === id))
+  const swaps = plan.swapped ?? []
   for (const orig of t.slots) {
+    const sw = swaps.find((x) => x.from === orig.exerciseId)
+    if (sw) {
+      const b = inPlan(sw.to)
+      if (b) { rows.push({ slot: { ...b.items.find((x) => x.exerciseId === sw.to)!, restSec: b.restSec }, tag: 'Two legs', moved: false, from: sw.from }); continue }
+    }
     const b = inPlan(orig.exerciseId)
     if (!b) { rows.push({ slot: orig, tag: 'Moved', moved: true }); continue }
     const s = b.items.find((x) => x.exerciseId === orig.exerciseId)!
@@ -181,7 +187,7 @@ export function describeFit(plan: SessionPlan, settings: Settings): FitRow[] {
     rows.push({ slot: { ...s, restSec: b.restSec }, tag, moved: false })
   }
   for (const b of plan.blocks) for (const s of b.items) {
-    if (!t.slots.some((x) => x.exerciseId === s.exerciseId)) rows.push({ slot: s, tag: 'Added', moved: false })
+    if (!t.slots.some((x) => x.exerciseId === s.exerciseId) && !swaps.some((x) => x.to === s.exerciseId)) rows.push({ slot: s, tag: 'Added', moved: false })
   }
   return rows
 }

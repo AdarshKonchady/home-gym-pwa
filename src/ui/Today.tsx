@@ -335,6 +335,9 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
       {scheduled && !doneToday && plan.walkSec ? (
         <div className="card small muted">Starts with a {Math.round(plan.walkSec / 60)}-minute brisk walk on the treadmill, inside the warm-up time.</div>
       ) : null}
+      {plan.swapped?.length ? (
+        <div className="card small muted">To fit {plan.targetMinutes} minutes, {plan.swapped.map((x) => `${exercise(x.from).name} is ${exercise(x.to).name}`).join(' and ')} today. Two legs at once takes half the time.</div>
+      ) : null}
       {plan.deferred.length > 0 && (
         <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name.split(' (')[0]).join(', ')} {plan.deferred.length === 1 ? 'comes' : 'come'} first in your next {t.group === 'upper' ? 'upper' : 'legs'} workout, so every lift gets its turn.</div>
       )}
