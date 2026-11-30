@@ -11,7 +11,8 @@ import type { ProgressState, Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { fmtClock, unlockAudio } from '../lib/device'
 import { startSession, type ActiveSession } from '../session'
-import { IconChevron, IconClock, IconPlay, IconUp } from './Icons'
+import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
+import { MovesGrid } from './MovesGrid'
 import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
 
 export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number }) {
@@ -70,11 +71,19 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
   const ups = plan.blocks.flatMap((b) => b.items).filter((s) => pmap[s.exerciseId]?.note?.startsWith('Up to the next weight')).length
   const dow = WEEK_LABELS.find(([d]) => d === new Date().getDay())?.[1]
   const [starting, setStarting] = useState(false)
+  const [moves, setMoves] = useState(false)
 
   const start = async () => {
     unlockAudio()
     setStarting(true)
     onStart(await startSession(plan, settings))
+  }
+
+  if (moves) {
+    return (
+      <MovesGrid title={`${t.name} moves`} subtitle={`${plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · tap one to see it larger`} settings={settings} onClose={() => setMoves(false)}
+        items={plan.blocks.flatMap((b) => b.items.map((s) => ({ slot: { ...s, restSec: b.restSec }, load: (pmap[s.exerciseId] ?? initialState(s, settings)).load, superset: b.items.length > 1 })))} />
+    )
   }
 
   return (
@@ -104,6 +113,8 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
       {plan.deferred.length > 0 && (
         <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name).join(', ')} moved to your next {t.group} day.</div>
       )}
+
+      <button className="btn" onClick={() => setMoves(true)}><IconGrid size={18} /> See all moves</button>
 
       <div className="scroll">
         {plan.blocks.map((b, i) =>

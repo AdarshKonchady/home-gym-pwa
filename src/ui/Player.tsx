@@ -7,8 +7,9 @@ import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
 import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
-import { abandonSession, finishSession, type ActiveSession, type Step } from '../session'
-import { IconCheck, IconClose, IconSwap } from './Icons'
+import { abandonSession, canReorder, doNext, finishSession, type ActiveSession, type Step } from '../session'
+import { IconCheck, IconClose, IconGrid, IconSwap } from './Icons'
+import { MovesGrid, type MoveItem } from './MovesGrid'
 
 const saved = new Set<number>()
 
@@ -31,6 +32,7 @@ const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => {
 export function Player({ active: a, setActive, settings }: { active: ActiveSession; setActive: (a: ActiveSession | null) => void; settings: Settings }) {
   const [finished, setFinished] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [moves, setMoves] = useState(false)
   useWakeLock(!finished)
   const step = a.steps[a.idx]
 
@@ -42,10 +44,11 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
   }
 
   if (finished) return <Summary a={a} settings={settings} onDone={() => setActive(null)} />
+  if (moves) return <SessionMoves a={a} settings={settings} setActive={setActive} onClose={() => setMoves(false)} />
 
   return (
     <main className="screen" style={{ gap: 10 }}>
-      <Header a={a} onClose={() => setConfirmEnd(true)} />
+      <Header a={a} onClose={() => setConfirmEnd(true)} onMoves={() => setMoves(true)} />
       {step.kind === 'work'
         ? <Work key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} />
         : step.kind === 'warmup'
@@ -67,7 +70,25 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
   )
 }
 
-function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
+function SessionMoves({ a, settings, setActive, onClose }: { a: ActiveSession; settings: Settings; setActive: (a: ActiveSession) => void; onClose: () => void }) {
+  const reorder = canReorder(a)
+  const lastWorkIdx = (b: number) => a.steps.reduce((m, s, i) => (s.kind === 'work' && s.block === b ? i : m), -1)
+  const cur = nextWork(a, a.idx)?.block
+  const items: MoveItem[] = a.plan.blocks.flatMap((b, bi) => {
+    const done = lastWorkIdx(bi) < a.idx
+    const status: MoveItem['status'] = done ? 'done' : bi === cur ? 'now' : 'todo'
+    return b.items.map((s) => ({
+      slot: { ...s, restSec: b.restSec }, load: a.loads[s.exerciseId], status, superset: b.items.length > 1,
+      onDoNext: reorder && status === 'todo' ? () => { setActive(doNext(a, bi)); onClose() } : undefined,
+    }))
+  })
+  return (
+    <MovesGrid title="Today's moves" settings={settings} onClose={onClose} items={items}
+      subtitle={reorder ? 'Tap “Do next” to change the order. Main lifts are best done first.' : 'Finish this exercise’s sets to change the order.'} />
+  )
+}
+
+function Header({ a, onClose, onMoves }: { a: ActiveSession; onClose: () => void; onMoves: () => void }) {
   const now = useNow(1000)
   const total = a.plan.blocks.length
   const cur = Math.min(total - 1, nextWork(a, a.idx)?.block ?? total - 1)
@@ -79,7 +100,7 @@ function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
           <div className="small muted">{day(a.plan.dayId).name} · block {cur + 1} of {total}</div>
           <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }}>{fmtClock((now - a.startedAt) / 1000)} elapsed</div>
         </div>
-        <div style={{ width: 44 }} />
+        <button className="btn icon" onClick={onMoves} aria-label="All moves and order"><IconGrid /></button>
       </div>
       <div className="row" style={{ gap: 4 }} aria-hidden="true">
         {a.plan.blocks.map((_, i) => <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= cur ? 'var(--accent)' : 'var(--line)' }} />)}

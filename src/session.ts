@@ -140,3 +140,42 @@ export function exerciseName(id: string) {
 export function e1rm(load: number, reps: number) {
   return load * (1 + reps / 30)
 }
+
+const startedBlocks = (a: ActiveSession): Set<number> =>
+  new Set(a.steps.slice(0, a.idx).filter((s) => s.kind !== 'rest').map((s) => (s as { block: number }).block))
+
+function nextBlock(a: ActiveSession): number | null {
+  for (let i = a.idx; i < a.steps.length; i++) {
+    const s = a.steps[i]
+    if (s.kind !== 'rest') return s.block
+  }
+  return null
+}
+
+/** Exercises can be reordered only between blocks: never in the middle of an exercise's sets. */
+export function canReorder(a: ActiveSession): boolean {
+  const n = nextBlock(a)
+  return n != null && !startedBlocks(a).has(n)
+}
+
+/** Blocks (by index) that haven't been started yet, in their current order. */
+export function remainingBlocks(a: ActiveSession): number[] {
+  const started = startedBlocks(a)
+  return a.plan.blocks.map((_, i) => i).filter((i) => !started.has(i))
+}
+
+/** Make `block` the next one; started blocks keep their place, the rest keep their order. */
+export function doNext(a: ActiveSession, block: number): ActiveSession {
+  if (!canReorder(a)) return a
+  const started = startedBlocks(a)
+  const order = a.plan.blocks.map((_, i) => i)
+  const done = order.filter((i) => started.has(i))
+  const rest = order.filter((i) => !started.has(i) && i !== block)
+  const blocks = [...done, block, ...rest].map((i) => a.plan.blocks[i])
+  const plan = { ...a.plan, blocks }
+  const steps = buildSteps(plan)
+  const first = steps.findIndex((s) => s.kind !== 'rest' && s.block === done.length)
+  const onRest = a.steps[a.idx]?.kind === 'rest'
+  const idx = onRest && first > 0 ? first - 1 : first
+  return { ...a, plan, steps, idx, restEndsAt: onRest && first > 0 ? a.restEndsAt : null }
+}
