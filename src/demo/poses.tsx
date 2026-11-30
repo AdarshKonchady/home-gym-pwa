@@ -255,8 +255,9 @@ export const POSES: Record<DemoKey, (u: number) => Frame> = {
     }
   },
   'reverse-lunge': (u) => {
-    const step = phase(u, [[0.06, 0, 0], [0.16, 0, 1], [0.6, 1, 1], [0.16, 1, 0], [0.02, 0, 0]])
-    const drop = phase(u, [[0.18, 0, 0], [0.32, 0, 1], [0.08, 1, 1], [0.26, 1, 0], [0.16, 0, 0]])
+    // same beats as lowerFirst: step back and drop until 0.62, pause, rise 0.74–0.94 while the foot comes back in
+    const step = phase(u, [[0.06, 0, 0], [0.14, 0, 1], [0.62, 1, 1], [0.12, 1, 0], [0.06, 0, 0]])
+    const drop = phase(u, [[0.14, 0, 0], [0.48, 0, 1], [0.12, 1, 1], [0.2, 1, 0], [0.06, 0, 0]])
     const front: Pt = [266, 266], frontToe: Pt = [288, 272]
     const rearAnkle = lerp2([256, 266], [176, 258], step)
     const hip = [lerp(250, 224, step) + 0, lerp(176, 214, drop)] as Pt

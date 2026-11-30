@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { calibrate } from '../domain/calibrate'
 import { effectiveLoad, formatLoad, setupHint, snapLoad, stepDown, stepUp, swapFits } from '../domain/equipment'
 import { exercise, hasExercise } from '../domain/exercises'
 import { day, isCareDay } from '../domain/program'
 import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
+import { tempoOf } from '../demo/anatomy'
+import { cueKey, cueWord, INTRO_SEC, READY_SEC, setSecOf, spokenCue, tempoAt, tempoSegs, type TempoKind, type TempoOrder, type TempoSeg, type TempoState } from '../domain/tempo'
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
 import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
 import { abandonSession, canReorder, doNext, finishSession, type ActiveSession, type Step } from '../session'
@@ -13,9 +15,6 @@ import { goBack, goBackTo, navigate, withQuery } from '../lib/router'
 import { MovesGrid, type MoveItem } from './MovesGrid'
 
 const saved = new Set<number>()
-
-const SLOW = [3, 1, 1] // lower, pause, lift (s)
-const FAST = [1, 0, 1] // fast reps for rollover speed
 
 type WorkStep = Extract<Step, { kind: 'work' }>
 type WarmStep = Extract<Step, { kind: 'warmup' }>
@@ -150,61 +149,143 @@ function Header({ a, onClose, onMoves }: { a: ActiveSession; onClose: () => void
   )
 }
 
+type TempoView = 'focus' | 'details'
+const VIEW_KEY = 'tempoView'
+const readView = (): TempoView => { try { return localStorage.getItem(VIEW_KEY) === 'details' ? 'details' : 'focus' } catch { return 'focus' } }
+const saveView = (v: TempoView) => { try { localStorage.setItem(VIEW_KEY, v) } catch { /* ignore */ } }
+/** Speech starts a little late on phones, so each word is started this much ahead of its beat. */
+const VOICE_LEAD = 0.15
+const KIND_COLOR: Record<TempoKind, string> = { lower: 'var(--info)', hold: 'var(--rest)', lift: 'var(--accent)' }
+const KIND_LABEL: Record<TempoKind, string> = { lower: 'Lower', hold: 'Hold', lift: 'Lift' }
+
+/** Milliseconds from the page clock, refreshed with the screen (about 30 times a second) while `on`. */
+function useFrameClock(on: boolean) {
+  const [now, setNow] = useState(() => performance.now())
+  useEffect(() => {
+    if (!on) return
+    let raf = 0
+    let last = 0
+    const tick = (t: number) => {
+      if (t - last >= 33) { last = t; setNow(t) }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [on])
+  return now
+}
+
+/** Lower / hold / lift in the order this move does them, with a marker for where the rep is. */
+function PhaseBar({ segs, kind, frac }: { segs: TempoSeg[]; kind: TempoKind | null; frac: number }) {
+  const at = kind ? segs.findIndex((s) => s.kind === kind) : -1
+  return (
+    <div style={{ width: '100%' }} aria-hidden="true">
+      <div className="phase-bar">
+        {segs.map((s, i) => <i key={s.kind} style={{ flex: s.sec, background: i <= at ? KIND_COLOR[s.kind] : 'var(--line)', opacity: i < at ? 0.45 : 1 }} />)}
+        {kind && <b style={{ left: `calc(${Math.min(1, frac) * 100}% - 2px)` }} />}
+      </div>
+      <div className="phase-labels">
+        {segs.map((s) => <span key={s.kind} style={{ flex: s.sec }}>{KIND_LABEL[s.kind]}{s.sec > 1 ? ` ${s.sec} s` : ''}</span>)}
+      </div>
+    </div>
+  )
+}
+
 function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: WorkStep; settings: Settings; setActive: (a: ActiveSession) => void; onDone: (a: ActiveSession) => void }) {
   const ex = exercise(step.slot.exerciseId)
   const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
   const deload = !!a.plan.cycle?.deload
   const hold = !!ex.hold
+  const fast = !!ex.fast
   // an isometric press is held; a timed move like wrist circles just keeps going
   const press = hold && ex.primary.includes('triceps')
   const careSession = isCareDay(a.plan.dayId)
   const gentle = settings.care && !careSession && ex.primary.includes('triceps')
+  const calibrating = !deload && (a.calibrating ?? []).includes(ex.id)
   const [reps, setReps] = useState(goal)
   const [rir, setRir] = useState(deload || hold ? 3 : gentle ? 2 : 1)
-  const [started] = useState(() => Date.now())
   const [swapOpen, setSwapOpen] = useState(false)
-  const now = useNow(200)
+  const [view, setViewState] = useState(readView)
+  const setView = (v: TempoView) => { setViewState(v); saveView(v) }
+  // once the reps are done (or they stop early) the screen is for logging the set
+  const [logging, setLogging] = useState(false)
+  const [t0, setT0] = useState(() => performance.now())
   const load = a.loads[ex.id]
-  const elapsed = (now - started) / 1000
-  const TEMPO = ex.fast ? FAST : SLOW
-  const REP_SEC = TEMPO.reduce((x, y) => x + y, 0)
-  const expected = hold ? goal : goal * REP_SEC
-  const inRep = elapsed % REP_SEC
-  const cue = hold
-    ? (elapsed < goal ? `${press ? 'Hold' : 'Keep going'}… ${Math.ceil(goal - elapsed)}` : press ? 'Release' : 'Stop')
-    : ex.fast ? (inRep < TEMPO[0] ? 'Lower' : 'Snap') : inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
-  const lastCue = useRef('')
-  const repNow = Math.floor(elapsed / REP_SEC) + 1
-  const lastRep = useRef(0)
+
+  // one clock drives the figure, the big word, the phase bar, the beeps and the voice
+  const sides = ex.perSide ? 2 : 1
+  const order: TempoOrder = tempoOf(ex.demo) === 'lift' ? 'lift' : 'lower'
+  const segs = useMemo(() => tempoSegs(order, fast), [order, fast])
+  const workSec = hold ? goal : setSecOf(segs, goal, sides)
+  const now = useFrameClock(!logging)
+  const t = (now - t0) / 1000
+  const st = tempoAt(t, segs, order, goal, sides)
+  const setSec = Math.min(workSec, Math.max(0, t - READY_SEC))
+  const stage: TempoState['stage'] = hold ? (t < INTRO_SEC ? 'intro' : t < READY_SEC ? 'count' : setSec < goal ? 'rep' : 'done') : st.stage
+  const count = Math.ceil(READY_SEC - t)
+  const holdLeft = Math.ceil(goal - setSec)
+  const ready = stage === 'intro' || stage === 'count'
+
   useEffect(() => {
     if (press) say(`Hold. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. Press at about seventy percent for ${numberWord(goal)} seconds.`)
     else if (hold) say(`${ex.name}. ${numberWord(goal)} seconds.`)
-    else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps.`)
+    else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps${sides > 1 ? ' each side' : ''}.`)
     // announce once per set
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  useEffect(() => {
-    const phase = cue.split('…')[0]
-    if (hold) {
-      if ((phase === 'Release' || phase === 'Stop') && lastCue.current !== phase) { if (settings.sound) beep(1046, 300, 0.3); buzz(200); say(phase) }
-    } else if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' || phase === 'Snap' ? 990 : 660, 70, 0.15)
-    lastCue.current = phase
-  }, [cue, settings.sound, elapsed, expected, hold])
-  useEffect(() => {
-    if (!hold || goal < 20) return
-    const left = Math.ceil(goal - elapsed)
-    if (left === 10 && lastRep.current !== -10) { lastRep.current = -10; say('Ten seconds') }
-  }, [hold, goal, elapsed])
-  useEffect(() => {
-    // count reps out loud after the intro has had time to finish
-    if (hold || elapsed < 4 || repNow === lastRep.current || repNow > goal + 1) return
-    lastRep.current = repNow
-    if (repNow === goal) say('Last rep', { interrupt: true })
-    else if (repNow > goal) say('Finish the set')
-    else say(numberWord(repNow))
-  }, [repNow, elapsed, goal, hold])
-  const done = a.logs.filter((l) => l.exerciseId === ex.id)
 
+  const spoken = useRef('')
+  const beeped = useRef('')
+  useEffect(() => {
+    if (logging) return
+    // words lead their beat slightly; beeps land on it
+    const tv = t + VOICE_LEAD
+    let vKey: string
+    let words: string
+    let bKey: string
+    if (hold) {
+      const left = Math.ceil(goal - (tv - READY_SEC))
+      vKey = tv < INTRO_SEC ? 'intro' : tv < READY_SEC ? `count:${Math.ceil(READY_SEC - tv)}` : left <= 0 ? 'done' : left === 10 && goal >= 20 ? 'ten' : 'go'
+      words = vKey.startsWith('count') ? numberWord(Math.ceil(READY_SEC - tv)) : vKey === 'go' ? (press ? 'Press' : 'Go') : vKey === 'ten' ? 'Ten seconds' : vKey === 'done' ? (press ? 'Release' : 'Stop') : ''
+      bKey = ready ? `count:${count}` : stage
+    } else {
+      const early = tempoAt(tv, segs, order, goal, sides)
+      vKey = cueKey(early)
+      words = spokenCue(early, goal, fast)
+      bKey = cueKey(st)
+    }
+    if (vKey !== spoken.current && vKey !== 'intro') {
+      // 'ten' and 'go' alternate for a hold; only say each once
+      if (!(hold && vKey === 'go' && spoken.current === 'ten')) say(words)
+      spoken.current = vKey
+    }
+    if (bKey !== beeped.current && bKey !== 'intro') {
+      beeped.current = bKey
+      if (settings.sound) {
+        if (bKey.startsWith('count')) beep(660, 90, 0.18)
+        else if (stage === 'done') beep(1046, 300, 0.3)
+        else if (stage === 'switch') beep(780, 160, 0.2)
+        else if (hold) { if (stage === 'rep' && setSec < 0.5) beep(990, 120, 0.2) }
+        else if (st.kind === 'lower') beep(st.beat === 1 ? 440 : 520, st.beat === 1 ? 110 : 40, st.beat === 1 ? 0.16 : 0.08)
+        else if (st.kind === 'hold') beep(600, 60, 0.12)
+        else beep(990, 90, 0.18)
+      }
+    }
+  })
+  useEffect(() => {
+    if (stage !== 'done' || logging) return
+    buzz(200)
+    setLogging(true)
+  }, [stage, logging])
+
+  const startNow = () => setT0(performance.now() - READY_SEC * 1000)
+  const stopEarly = () => {
+    stopSpeaking()
+    if (hold && setSec > 0 && setSec < goal) setReps(Math.floor(setSec))
+    setLogging(true)
+  }
+
+  const logged = a.logs.filter((l) => l.exerciseId === ex.id)
   const setLoad = (v: number) => setActive({ ...a, loads: { ...a.loads, [ex.id]: v } })
   const logSet = () => {
     let next: ActiveSession = { ...a, notice: undefined, logs: [...a.logs, { sessionId: a.sessionId, exerciseId: ex.id, setIndex: step.round, load, reps, rir, at: Date.now() }] }
@@ -226,32 +307,82 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     setSwapOpen(false)
   }
 
+  // what the screen says right now
+  const word = stage === 'intro' ? 'Get ready' : stage === 'count' ? String(count) : stage === 'switch' ? 'Switch sides' : stage === 'done' ? 'Done'
+    : hold ? (press ? 'Hold' : 'Keep going') : cueWord(st, fast)
+  const color = stage === 'rep' ? (hold ? 'var(--rest)' : st.kind ? KIND_COLOR[st.kind] : 'var(--text)') : stage === 'count' || stage === 'done' ? 'var(--accent)' : 'var(--text)'
+  const seg = st.kind ? segs.find((s) => s.kind === st.kind) : undefined
+  const beatLine = stage === 'intro' ? `${hold ? `${goal} s` : `${goal} reps${sides > 1 ? ' each side' : ''}`} · starting in ${count}`
+    : stage === 'count' ? 'Get in position'
+      : stage === 'switch' ? 'Other side next'
+        : stage === 'rep' && !hold && seg && seg.sec > 1 ? `${st.beat} of ${seg.sec}` : ''
+  const repLabel = hold ? (press ? `${goal} s hold` : `${goal} s`) : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`
+  const planLeft = a.plan.estimatedSec - (Date.now() - a.startedAt) / 1000
+  const workoutLeft = planLeft > 0 ? `Workout: about ${fmtClock(planLeft)} left` : `Workout: ${fmtClock(-planLeft)} past the plan`
+  const repNow = stage === 'rep' || stage === 'switch' ? st.rep : stage === 'done' ? goal : 0
+  const caution = deload ? 'Deload · stop with 3–4 left' : gentle ? 'Triceps care · stop with 2+ left' : null
+  const title = (toggle: TempoView | null) => (
+    <div className="between">
+      <div style={{ minWidth: 0 }}>
+        <h1 style={{ fontSize: 22 }}>{ex.name}</h1>
+        <div className="small muted" style={{ marginTop: 2 }}>Set {step.round + 1} of {step.rounds} · {hold ? repLabel : `${formatLoad(ex.load, settings, load)} · ${repLabel}`}</div>
+      </div>
+      <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+        {swaps.length > 0 && <button className="btn icon" onClick={() => setSwapOpen((x) => !x)} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
+        {toggle && <button className="chip" onClick={() => setView(toggle)} style={{ fontWeight: 600 }}>{toggle === 'details' ? 'Details' : 'Focus'}</button>}
+      </div>
+    </div>
+  )
+  const swapCard = swapOpen && (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="small muted">Swap for the rest of today (same muscles):</div>
+      {swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
+    </div>
+  )
+  const demo = <Demo demo={ex.demo} ex={ex} at={hold ? undefined : st.u} detail={view === 'details' || logging} crop={view === 'focus' && !logging} label={`Animated demo: ${ex.name}`} />
+
+  if (!logging && view === 'focus') {
+    return (
+      <>
+        {title('details')}
+        {swapCard}
+        <div className="tempo-focus" style={{ '--pc': color } as React.CSSProperties} aria-live="off">
+          <div className="tempo-word">{word}</div>
+          <div className="small muted" style={{ minHeight: 18 }}>{beatLine}</div>
+          <div className="demo tempo-fig">{demo}</div>
+          {!hold && <PhaseBar segs={segs} kind={stage === 'rep' ? st.kind : null} frac={st.repFrac} />}
+          <div className="tempo-stats">
+            {hold
+              ? <div className="card tempo-stat"><div className="big-num">{ready ? goal : Math.max(0, holdLeft)}</div><div className="small muted">seconds left</div></div>
+              : <div className="card tempo-stat"><div className="big-num">{repNow || '–'}<small>/{goal}</small></div><div className="small muted">Rep{sides > 1 ? ` · side ${st.side}` : ''}</div></div>}
+            <div className="card tempo-stat"><div className="big-num">{fmtClock(setSec)}</div><div className="small muted">of {fmtClock(workSec)} this set</div></div>
+          </div>
+          <div className="small muted">{workoutLeft}</div>
+          {caution && <div className="small" style={{ color: 'var(--info)' }}>{caution}</div>}
+        </div>
+        {ready
+          ? <ActionBar label="Start now" onClick={startNow} />
+          : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} />}
+      </>
+    )
+  }
+
+  const progress = Math.min(100, (setSec / workSec) * 100)
   return (
     <>
       <div className="demo">
-        <Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} />
-        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? (press ? `${goal} s hold` : `${goal} s`) : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`}</div>
+        {demo}
+        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{repLabel}</div>
         {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
         {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 46, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
-        {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
+        {calibrating && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
       </div>
-      <div className="between">
-        <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
-          <div className="small muted" style={{ marginTop: 2 }}>{ex.cues.slice(0, 2).join(' · ')}</div>
-        </div>
-        {swaps.length > 0 && <button className="btn icon" onClick={() => setSwapOpen((x) => !x)} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
-      </div>
-      {swapOpen && (
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div className="small muted">Swap for the rest of today (same muscles):</div>
-          {swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
-        </div>
-      )}
+      {title(logging ? null : 'focus')}
+      {swapCard}
 
       <div className="row" style={{ gap: 6 }}>
         {Array.from({ length: step.rounds }, (_, i) => {
-          const log = done.find((l) => l.setIndex === i)
+          const log = logged.find((l) => l.setIndex === i)
           const cur = i === step.round
           return (
             <div key={i} className="card tight" style={{ flex: 1, textAlign: 'center', padding: '6px 4px', ...(cur ? { border: '2px solid var(--accent)', background: 'rgba(200,242,90,0.12)' } : log ? {} : { background: 'transparent', borderStyle: 'dashed' }) }}>
@@ -262,17 +393,22 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         })}
       </div>
 
-      <div className="card between" style={{ gap: 12 }}>
-        <div className="ring" style={{ width: 84, height: 84, background: `conic-gradient(var(--accent) 0 ${Math.min(100, (elapsed / expected) * 100)}%, var(--line) 0 100%)` }}>
-          <div style={{ width: 70, height: 70 }}>
-            <div className="big-num" style={{ fontSize: 22 }}>{fmtClock(elapsed)}</div>
-            <div className="small muted" style={{ fontSize: 10.5 }}>of ~{fmtClock(expected)}</div>
+      <div className="card between" style={{ gap: 12, '--pc': color } as React.CSSProperties}>
+        <div className="ring" style={{ width: 96, height: 96, background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
+          <div style={{ width: 80, height: 80 }}>
+            <div className="big-num" style={{ fontSize: hold && !ready && !logging ? 32 : 26 }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
+            <div className="small muted" style={{ fontSize: 10.5 }}>{hold && !ready && !logging ? 'seconds left' : `of ${fmtClock(workSec)}`}</div>
           </div>
         </div>
-        <div style={{ flex: 1 }}>
-          <div className="small muted">{hold ? (press ? `Hold ${goal} s at about 70% effort` : `${goal} s at an easy pace`) : `${ex.fast ? 'Fast and light' : 'Tempo 3-1-1'} · rep ${Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}`}</div>
-          <div className="big-num" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 2 }}>{elapsed < expected + 1 ? cue : 'Finish set'}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="tempo-word small-word">{logging ? (stage === 'done' ? 'Done' : 'Stopped') : word}</div>
+          <div style={{ fontFamily: 'var(--head)', fontSize: 18, fontWeight: 700, marginTop: 2 }}>
+            {hold ? (press ? `Hold ${goal} s at about 70%` : `${goal} s at an easy pace`) : <>Rep {repNow || '–'} <span className="muted" style={{ fontSize: 13 }}>of {goal}{sides > 1 ? ` · side ${st.side}` : ''}</span></>}
+          </div>
+          <div className="small muted" style={{ marginTop: 2 }}>{logging ? 'Log the set below' : beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>
+          <div className="small muted">{workoutLeft}</div>
         </div>
+        {ready && !logging && <button className="chip" onClick={startNow} style={{ fontWeight: 600 }}>Start now</button>}
       </div>
 
       {!hold && <div className="between">
@@ -301,7 +437,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         </div>}
       </div>
 
-      <ActionBar label="Set done" icon={<IconCheck />} onClick={logSet} />
+      <ActionBar label={logging ? 'Log set' : 'Set done'} icon={<IconCheck />} onClick={logSet} />
     </>
   )
 }
