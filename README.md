@@ -17,8 +17,13 @@ All of it is editable on the **Gear** tab.
 - **Session length from 20 to 120 min.** The planner refits the day: main lifts keep ≥ 3 sets and ≥ 2:00 rest; isolation sets are trimmed first, then opposing lifts become supersets, then work moves to the next day of the same type. Long sessions add a useful extra, then longer rest, and report spare time instead of adding junk volume.
 - **Progressive overload engine** (double progression): reps climb inside the range; when every set hits the top with ≥ 1 rep in reserve, load goes up one real step (PowerBlock +2.5 lb, bars +5 kg after two top sessions in a row). Two stalled sessions drop the load ~10%. At the equipment cap the rep ceiling stretches instead.
 - **Guided session player**: animated demo, tempo-paced set timer (3-1-1), rest countdown with beeps and vibration, screen kept awake, reps + reps-in-reserve logging, in-session swaps.
+- **Training cycle**: 6-week blocks. Weeks 3–5 add sets to lifts that are still progressing; week 6 is a deload (half the sets, weights held). A manual "deload this week" switch is on the Program tab.
+- **Weight finder**: for a lift's first two sessions, the weight adjusts between sets from your reps and reps in reserve.
+- **Guided warm-ups**: ramp sets (50% × 8, 75% × 4) before the first main lift, one set before the second.
+- **Voice cues**: set intros, spoken rep counts, "last rep", and a rest countdown (Gear tab to turn off).
+- **Editable program**: reorder, swap, add or remove exercises, change sets, reps and rest per day, or create custom exercises. Reset any day to the default.
 - **Progress**: estimated-max trend per lift, hard sets per muscle this week vs. target, best sets, history.
-- **Offline and private**: everything is stored on the device (IndexedDB). Export/restore a JSON backup from the Gear tab.
+- **Offline and private**: everything is stored on the device (IndexedDB), with persistent storage requested so the browser does not clear it. Back up to Google Drive, Files or iCloud from the share sheet; the Today screen reminds you weekly once you have a few workouts.
 
 ## Stack
 

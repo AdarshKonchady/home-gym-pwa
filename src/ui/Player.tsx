@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatLoad, setupHint, stepDown, stepUp } from '../domain/equipment'
+import { calibrate } from '../domain/calibrate'
+import { formatLoad, setupHint, snapLoad, stepDown, stepUp } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
 import { day } from '../domain/program'
 import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
+import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
 import { abandonSession, finishSession, type ActiveSession, type Step } from '../session'
 import { IconCheck, IconClose, IconSwap } from './Icons'
 
@@ -14,10 +16,16 @@ const TEMPO = [3, 1, 1] // lower, pause, lift (s)
 const REP_SEC = TEMPO.reduce((a, b) => a + b, 0)
 
 type WorkStep = Extract<Step, { kind: 'work' }>
+type WarmStep = Extract<Step, { kind: 'warmup' }>
 
-function nextWork(a: ActiveSession, from: number): WorkStep | null {
-  for (let i = from; i < a.steps.length; i++) { const s = a.steps[i]; if (s.kind === 'work') return s }
+function nextWork(a: ActiveSession, from: number): WorkStep | WarmStep | null {
+  for (let i = from; i < a.steps.length; i++) { const s = a.steps[i]; if (s.kind !== 'rest') return s }
   return null
+}
+
+const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => {
+  const ex = exercise(st.slot.exerciseId)
+  return snapLoad(ex.load, settings, (a.loads[ex.id] ?? ex.startLoad) * st.pct)
 }
 
 export function Player({ active: a, setActive, settings }: { active: ActiveSession; setActive: (a: ActiveSession | null) => void; settings: Settings }) {
@@ -40,7 +48,9 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
       <Header a={a} onClose={() => setConfirmEnd(true)} />
       {step.kind === 'work'
         ? <Work key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} />
-        : <Rest key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} />}
+        : step.kind === 'warmup'
+          ? <Warmup key={a.idx} a={a} step={step} settings={settings} onDone={() => advance(a)} />
+          : <Rest key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} />}
       {confirmEnd && (
         <>
           <div className="sheet-backdrop" onClick={() => setConfirmEnd(false)} />
@@ -60,7 +70,7 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
 function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
   const now = useNow(1000)
   const total = a.plan.blocks.length
-  const cur = Math.min(total - 1, (nextWork(a, a.idx) ?? (a.steps[a.idx] as WorkStep))?.block ?? total - 1)
+  const cur = Math.min(total - 1, nextWork(a, a.idx)?.block ?? total - 1)
   return (
     <>
       <div className="between">
@@ -81,8 +91,9 @@ function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
 function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: WorkStep; settings: Settings; setActive: (a: ActiveSession) => void; onDone: (a: ActiveSession) => void }) {
   const ex = exercise(step.slot.exerciseId)
   const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
+  const deload = !!a.plan.cycle?.deload
   const [reps, setReps] = useState(goal)
-  const [rir, setRir] = useState(1)
+  const [rir, setRir] = useState(deload ? 3 : 1)
   const [started] = useState(() => Date.now())
   const [swapOpen, setSwapOpen] = useState(false)
   const now = useNow(200)
@@ -92,16 +103,36 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const inRep = elapsed % REP_SEC
   const cue = inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
   const lastCue = useRef('')
+  const repNow = Math.floor(elapsed / REP_SEC) + 1
+  const lastRep = useRef(0)
+  useEffect(() => {
+    say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps.`)
+    // announce once per set
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => {
     const phase = cue.split('…')[0]
     if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' ? 990 : 660, 70, 0.15)
     lastCue.current = phase
   }, [cue, settings.sound, elapsed, expected])
+  useEffect(() => {
+    // count reps out loud after the intro has had time to finish
+    if (elapsed < 4 || repNow === lastRep.current || repNow > goal + 1) return
+    lastRep.current = repNow
+    if (repNow === goal) say('Last rep', { interrupt: true })
+    else if (repNow > goal) say('Finish the set')
+    else say(numberWord(repNow))
+  }, [repNow, elapsed, goal])
   const done = a.logs.filter((l) => l.exerciseId === ex.id)
 
   const setLoad = (v: number) => setActive({ ...a, loads: { ...a.loads, [ex.id]: v } })
   const logSet = () => {
-    const next: ActiveSession = { ...a, logs: [...a.logs, { sessionId: a.sessionId, exerciseId: ex.id, setIndex: step.round, load, reps, rir, at: Date.now() }] }
+    let next: ActiveSession = { ...a, notice: undefined, logs: [...a.logs, { sessionId: a.sessionId, exerciseId: ex.id, setIndex: step.round, load, reps, rir, at: Date.now() }] }
+    const moreSets = step.round < step.rounds - 1
+    if (moreSets && !deload && (a.calibrating ?? []).includes(ex.id)) {
+      const c = calibrate(load, step.slot, reps, rir, settings)
+      if (c.load !== load) next = { ...next, loads: { ...next.loads, [ex.id]: c.load }, notice: `${c.note}: ${formatLoad(ex.load, settings, c.load)}` }
+    }
     onDone(next)
   }
   const swap = (toId: string) => {
@@ -118,6 +149,8 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       <div className="demo">
         <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
         <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{step.slot.repMin}–{step.slot.repMax} reps{ex.perSide ? ' each side' : ''}</div>
+        {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
+        {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>Finding your weight</div>}
       </div>
       <div className="between">
         <div style={{ minWidth: 0 }}>
@@ -189,6 +222,36 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   )
 }
 
+function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmStep; settings: Settings; onDone: () => void }) {
+  const ex = exercise(step.slot.exerciseId)
+  const load = warmLoad(a, step, settings)
+  const label = formatLoad(ex.load, settings, load)
+  useEffect(() => {
+    say(`Warm up. ${numberWord(step.reps)} easy reps at ${spokenLoad(label)}.`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <>
+      <div className="demo">
+        <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
+        <div className="small" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Warm-up {step.index + 1} of {step.of}</div>
+      </div>
+      <div>
+        <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
+        <div className="small muted" style={{ marginTop: 2 }}>Easy, crisp reps to groove the movement. Not logged.</div>
+      </div>
+      <div className="card between">
+        <div>
+          <div className="small muted">{Math.round(step.pct * 100)}% of today's weight</div>
+          <div className="big-num" style={{ fontSize: 30, marginTop: 4 }}>{label} × {step.reps}</div>
+        </div>
+      </div>
+      <div className="card small muted">{setupHint(ex.load, settings, load)}</div>
+      <button className="btn primary" style={{ marginTop: 'auto' }} onClick={onDone}><IconCheck /> Warm-up done</button>
+    </>
+  )
+}
+
 function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: Extract<Step, { kind: 'rest' }>; settings: Settings; setActive: (a: ActiveSession) => void; onDone: () => void }) {
   const now = useNow(200)
   const endsAt = a.restEndsAt ?? now + step.sec * 1000
@@ -198,9 +261,19 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const last = a.logs[a.logs.length - 1]
   const beeped = useRef<number>(-1)
   const finished = useRef(false)
+  const spoke10 = useRef(false)
+  const nexName = nw ? exercise(nw.slot.exerciseId).name.split(' (')[0] : ''
+  useEffect(() => {
+    if (a.notice) say(a.notice.replace(/ — /, '. ').replace(/:/, '.'))
+    else if (step.reason === 'switch') say(`Switch. ${nexName}.`)
+    else say(`Rest. Next, ${nexName || 'finish'}.`)
+    return () => stopSpeaking()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const s = Math.ceil(left)
+    if (!spoke10.current && left <= 10.5 && left > 9 && step.sec > 20) { spoke10.current = true; say('Ten seconds') }
     if (left > 0 && s <= 3 && s !== beeped.current) {
       beeped.current = s
       if (settings.sound) beep(740, 120)
@@ -209,14 +282,18 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       finished.current = true
       if (settings.sound) beep(1046, 380, 0.3)
       buzz([200, 80, 200])
+      say('Go')
       onDone()
     }
   }, [left, settings.sound, onDone])
 
   const nex = nw ? exercise(nw.slot.exerciseId) : null
-  const label = step.reason === 'switch' ? 'Switch' : step.reason === 'transition' ? 'Next exercise' : 'Rest'
+  const label = step.reason === 'switch' ? 'Switch' : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : 'Rest'
+  const nextLoad = nw && nex ? (nw.kind === 'warmup' ? warmLoad(a, nw, settings) : a.loads[nex.id]) : 0
+  const nextReps = nw && nex ? (nw.kind === 'warmup' ? nw.reps : a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin) : 0
   return (
     <>
+      {a.notice && <div className="card small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)', color: 'var(--rest)' }}>{a.notice}</div>}
       {last && (
         <div className="card tight between">
           <span className="small muted">Logged · {exercise(last.exerciseId).name.split(' (')[0]}</span>
@@ -243,8 +320,8 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           <div className="card ex-row">
             <div className="thumb"><Demo demo={nex.demo} still={0.35} label="" crop /></div>
             <div style={{ flex: 1 }}>
-              <div className="name">Set {nw.round + 1} · {nex.name}</div>
-              <div className="sub">{formatLoad(nex.load, settings, a.loads[nex.id])} × {a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin} · {setupHint(nex.load, settings, a.loads[nex.id])}</div>
+              <div className="name">{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1}`} · {nex.name}</div>
+              <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad)}</div>
             </div>
           </div>
         </>

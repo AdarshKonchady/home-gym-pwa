@@ -107,12 +107,29 @@ const list: Exercise[] = [
     swaps: ['knee-raise'] },
 ]
 
+export const BUILT_IN_EXERCISES: readonly Exercise[] = list
+
 export const EXERCISES: Record<string, Exercise> = Object.fromEntries(list.map((e) => [e.id, e]))
+
+export const ALL_EXERCISES: Exercise[] = [...list]
+
+/** Replace the set of user-made exercises (ids start with `custom-`). */
+export function registerCustomExercises(custom: Exercise[]) {
+  for (const id of Object.keys(EXERCISES)) if (id.startsWith('custom-')) delete EXERCISES[id]
+  ALL_EXERCISES.length = 0
+  ALL_EXERCISES.push(...list)
+  for (const e of custom) {
+    EXERCISES[e.id] = e
+    ALL_EXERCISES.push(e)
+  }
+}
+
+export function hasExercise(id: string): boolean {
+  return id in EXERCISES
+}
 
 export function exercise(id: string): Exercise {
   const e = EXERCISES[id]
   if (!e) throw new Error(`Unknown exercise ${id}`)
   return e
 }
-
-export const ALL_EXERCISES = list

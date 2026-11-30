@@ -56,6 +56,7 @@ export interface Settings {
   ezKg: number | null
   defaultMinutes: number
   sound: boolean
+  voice: boolean
   setupDone: boolean
 }
 
@@ -77,6 +78,18 @@ export interface SessionPlan {
   /** Minutes left unused because more sets would not help growth. */
   spareMinutes: number
   tooShort: boolean
+  /** Training-cycle context the plan was built for. */
+  cycle?: CycleInfo
+}
+
+export interface CycleInfo {
+  /** 1-based training week since the program started. */
+  week: number
+  /** 1–6 within the current block; week 6 is the deload. */
+  weekInBlock: number
+  deload: boolean
+  /** Extra sets added by the volume ramp this week (0–2). */
+  rampLevel: number
 }
 
 export interface SetLog {
@@ -99,5 +112,7 @@ export interface ProgressState {
   topStreak: number
   lastTotalReps: number
   resets: number
+  /** Completed sessions with this lift; under 2 means weights are still being calibrated. */
+  sessions?: number
   note?: string
 }

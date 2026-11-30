@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { day, DAYS, WEEK } from '../domain/program'
+import { applyCycle, cycleInfo, mondayOf } from '../domain/cycle'
 import { fitSession } from '../domain/timefit'
-import type { SessionPlan, Slot } from '../domain/types'
+import type { CycleInfo, SessionPlan, Slot } from '../domain/types'
 
 const dateKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 
@@ -51,9 +52,30 @@ export function useCarried(dayId: string): Slot[] {
   return useLiveQuery(async () => (await db.carry.where('group').equals(group).toArray()).map((c) => c.slot), [group]) ?? []
 }
 
+export interface CycleContext { cycle: CycleInfo; stalled: string[] }
+
+/** Training week, ramp level and deload status, from the first logged session and the manual deload flag. */
+export function useCycle(): CycleContext | undefined {
+  return useLiveQuery(async () => {
+    const first = await db.sessions.orderBy('startedAt').filter((x) => !!x.endedAt).first()
+    const flag = (await db.kv.get('deloadWeek'))?.value as number | undefined
+    const stalled = (await db.progress.toArray()).filter((p) => p.stallCount > 0).map((p) => p.exerciseId)
+    const now = Date.now()
+    return { cycle: cycleInfo(first?.startedAt ?? null, now, flag === mondayOf(now)), stalled }
+  }, [])
+}
+
+export async function setDeloadThisWeek(on: boolean) {
+  if (on) await db.kv.put({ key: 'deloadWeek', value: mondayOf(Date.now()) })
+  else await db.kv.delete('deloadWeek')
+}
+
 export function usePlan(dayId: string, minutes: number): SessionPlan {
   const carried = useCarried(dayId)
-  return fitSession(day(dayId), minutes, carried)
+  const ctx = useCycle()
+  const cycle = ctx?.cycle ?? cycleInfo(null, Date.now())
+  const t = applyCycle(day(dayId), cycle, new Set(ctx?.stalled ?? []))
+  return { ...fitSession(t, minutes, cycle.deload ? [] : carried), cycle }
 }
 
 export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Longer rest'

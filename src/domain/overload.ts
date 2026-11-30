@@ -23,8 +23,18 @@ export function capRepCeiling(slot: Slot): number {
  * At the equipment cap, the rep ceiling stretches instead.
  */
 export function nextTarget(prev: ProgressState, slot: Slot, logs: SetLog[], settings: Settings): ProgressState {
-  const ex = exercise(slot.exerciseId)
   if (logs.length === 0) return prev
+  return { ...progress(prev, slot, logs, settings), sessions: (prev.sessions ?? 0) + 1 }
+}
+
+/** After a deload session: keep the weights, just count the session and clear stalls. */
+export function afterDeload(prev: ProgressState, logs: SetLog[]): ProgressState {
+  if (logs.length === 0) return prev
+  return { ...prev, load: logs[0].load, stallCount: 0, sessions: (prev.sessions ?? 0) + 1, note: 'Deload done — back to normal next week' }
+}
+
+function progress(prev: ProgressState, slot: Slot, logs: SetLog[], settings: Settings): ProgressState {
+  const ex = exercise(slot.exerciseId)
   const usedLoad = logs[0].load
   const reps = logs.map((l) => l.reps)
   const total = reps.reduce((a, b) => a + b, 0)

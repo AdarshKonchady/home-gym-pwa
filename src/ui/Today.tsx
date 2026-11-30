@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { db } from '../db'
+import { db, saveBackup } from '../db'
+import { cycleLabel } from '../domain/cycle'
 import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
 import { initialState } from '../domain/overload'
@@ -28,6 +29,27 @@ export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot;
         <div>{formatLoad(ex.load, settings, p.load)}</div>
         {up ? <span className="tag up">↑ new weight</span> : p.note ? <span className="small muted">{p.note.split(' — ')[0].replace('Same weight', 'same')}</span> : null}
       </div>
+    </div>
+  )
+}
+
+function BackupNudge() {
+  const state = useLiveQuery(async () => {
+    const done = await db.sessions.filter((x) => !!x.endedAt).count()
+    const last = (await db.kv.get('lastBackupAt'))?.value as number | undefined
+    return { done, last }
+  }, [])
+  const [msg, setMsg] = useState('')
+  if (!state || state.done < 3) return null
+  const days = state.last ? (Date.now() - state.last) / 86400000 : Infinity
+  if (days < 7 && !msg) return null
+  return (
+    <div className="card between" role="status">
+      <div className="small" style={{ fontSize: 13 }}>{msg || (state.last ? `Last backup ${Math.floor(days)} days ago.` : `${state.done} workouts and no backup yet.`)}</div>
+      {!msg && <button className="btn accent-outline" style={{ minHeight: 40 }} onClick={async () => {
+        const r = await saveBackup()
+        if (r) setMsg(r === 'shared' ? 'Backup saved.' : 'Backup downloaded.')
+      }}>Back up</button>}
     </div>
   )
 }
@@ -66,7 +88,9 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
           </button>
         </div>
         <div className="eyebrow" style={{ marginTop: 4 }}>{plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · {planSets(plan)} sets · {t.bias}</div>
+        {plan.cycle && <div className="small" style={{ marginTop: 4, color: plan.cycle.deload ? 'var(--info)' : 'var(--muted)' }}>{cycleLabel(plan.cycle)}</div>}
       </div>
+      <BackupNudge />
 
       {doneToday && (
         <div className="card good small" style={{ fontSize: 13 }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>
