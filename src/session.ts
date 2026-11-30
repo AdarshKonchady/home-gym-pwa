@@ -1,8 +1,8 @@
 import { db } from './db'
 import { exercise } from './domain/exercises'
 import { CALIBRATION_SESSIONS } from './domain/calibrate'
-import { afterDeload, initialState, nextTarget } from './domain/overload'
-import { day } from './domain/program'
+import { afterCare, afterDeload, initialState, nextTarget } from './domain/overload'
+import { day, isCareDay } from './domain/program'
 import { mainLifts, SHORT_WARMUP_SEC, TRANSITION_SEC, SUPERSET_SWITCH_SEC } from './domain/timefit'
 import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
 
@@ -102,10 +102,18 @@ export async function startSession(plan: SessionPlan, settings: Settings): Promi
   return a
 }
 
-export async function finishSession(a: ActiveSession, settings: Settings) {
+export interface PainEntry { at: number; pain: number; dayId: string }
+
+export async function painLog(): Promise<PainEntry[]> {
+  return ((await db.kv.get('painLog'))?.value as PainEntry[] | undefined) ?? []
+}
+
+export async function finishSession(a: ActiveSession, settings: Settings, pain?: number) {
   const t = day(a.plan.dayId)
+  const care = isCareDay(a.plan.dayId)
   try { localStorage.removeItem(`day:${new Date().getFullYear()}-${new Date().getMonth() + 1}-${new Date().getDate()}`) } catch { /* ignore */ }
-  await db.transaction('rw', [db.sessions, db.sets, db.progress, db.carry], async () => {
+  await db.transaction('rw', [db.sessions, db.sets, db.progress, db.carry, db.kv], async () => {
+    if (pain != null) await db.kv.put({ key: 'painLog', value: [...(await painLog()), { at: Date.now(), pain, dayId: a.plan.dayId }].slice(-200) })
     if (a.logs.length) await db.sets.bulkAdd(a.logs)
     await db.sessions.update(a.sessionId, { endedAt: Date.now() })
     const done = new Set(a.logs.map((l) => l.exerciseId))
@@ -113,8 +121,11 @@ export async function finishSession(a: ActiveSession, settings: Settings) {
       if (!done.has(slot.exerciseId)) continue
       const logs = a.logs.filter((l) => l.exerciseId === slot.exerciseId)
       const prev = await targetFor(slot, settings)
-      await db.progress.put(a.plan.cycle?.deload ? afterDeload(prev, logs) : nextTarget(prev, slot, logs, settings))
+      const next = care && pain != null ? afterCare(prev, slot, logs, settings, pain)
+        : a.plan.cycle?.deload ? afterDeload(prev, logs) : nextTarget(prev, slot, logs, settings)
+      await db.progress.put(next)
     }
+    if (care) return
     // carried work that got done is cleared; newly deferred work is carried to the next same-group day
     const carried = await db.carry.where('group').equals(t.group).toArray()
     for (const c of carried) if (done.has(c.slot.exerciseId)) await db.carry.delete(c.id!)

@@ -105,6 +105,27 @@ const list: Exercise[] = [
     primary: ['abs'], secondary: [], startLoad: 0, demo: 'leg-raise',
     cues: ['No swinging', 'Raise legs to hip height or higher', 'Lower 3 s'],
     swaps: ['knee-raise'] },
+  // ---- triceps care (lateral-head overuse from foosball rollovers)
+  { id: 'tri-iso-hold', name: 'Isometric triceps press-down hold', kind: 'isolation', pattern: 'arms', load: 'bodyweight', hold: true,
+    primary: ['triceps'], secondary: [], startLoad: 0, demo: 'tri-iso',
+    cues: ['Heel of the hand on a tower handle (or bench edge), arm three-quarters straight', 'Press down at about 70% effort', 'Breathe, keep the shoulder down', 'Discomfort up to 3/10 is fine'],
+    swaps: ['db-kickback'] },
+  { id: 'db-kickback', name: 'Slow DB kickback', kind: 'isolation', pattern: 'arms', load: 'powerblock', perSide: true,
+    primary: ['triceps'], secondary: [], startLoad: 7.5, demo: 'kickback',
+    cues: ['Hinge forward, upper arm against your side', 'Straighten the elbow, squeeze 1 s', 'Lower 3 s', 'Only the forearm moves'],
+    swaps: ['oh-tri-ext'] },
+  { id: 'close-grip-pushup', name: 'Close-grip push-up (tower handles)', kind: 'compound', pattern: 'push', load: 'bodyweight',
+    primary: ['triceps', 'chest'], secondary: ['shoulders'], startLoad: 0, demo: 'pushup',
+    cues: ['Hands shoulder-width on the handles', 'Elbows brush your ribs', 'Lower 3 s', 'Body in one straight line'],
+    swaps: ['dips'] },
+  { id: 'oh-tri-ext', name: 'Overhead DB triceps extension', kind: 'isolation', pattern: 'arms', load: 'powerblock',
+    primary: ['triceps'], secondary: [], startLoad: 15, demo: 'oh-extension',
+    cues: ['Sit tall, both hands on one end of the DB', 'Elbows point up, close to your head', 'Lower behind your head 3 s', 'Straighten without arching'],
+    swaps: ['skull-crusher'] },
+  { id: 'forearm-rotation', name: 'Forearm rotation (one-end loaded handle)', kind: 'isolation', pattern: 'arms', load: 'handle',
+    primary: ['biceps'], secondary: [], startLoad: 2.5, demo: 'forearm-rotation',
+    cues: ['Elbows at your sides, bent 90°', 'Hold the empty end, weight sticking up (one handle per hand)', 'Rotate palm down, then palm up, slowly', 'Choke up on the handle to make it easier'],
+    swaps: [] },
 ]
 
 export const BUILT_IN_EXERCISES: readonly Exercise[] = list

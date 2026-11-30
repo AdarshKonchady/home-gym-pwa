@@ -20,6 +20,7 @@ const isCompound = (s: Slot) => exercise(s.exerciseId).kind === 'compound'
 
 /** Seconds of work for one set (both sides for unilateral lifts). */
 export function workSec(s: Slot): number {
+  if (exercise(s.exerciseId).hold) return Math.round((s.repMin + s.repMax) / 2)
   const reps = Math.round((s.repMin + s.repMax) / 2)
   const one = reps * SEC_PER_REP
   return exercise(s.exerciseId).perSide ? one * 2 + 10 : one
@@ -44,7 +45,7 @@ const clone = (d: Draft): Draft => ({
 const single = (s: Slot): PlanBlock => ({ items: [{ ...s }], sets: s.sets, restSec: s.restSec })
 
 function fullDraft(t: DayTemplate): Draft {
-  return { warmupSec: WARMUP_SEC, blocks: t.slots.map(single), deferred: [], added: [] }
+  return { warmupSec: t.warmupSec ?? WARMUP_SEC, blocks: t.slots.map(single), deferred: [], added: [] }
 }
 
 function setSets(b: PlanBlock, n: number) {

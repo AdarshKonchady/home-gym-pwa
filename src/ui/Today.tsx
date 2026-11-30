@@ -6,11 +6,13 @@ import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
 import { initialState } from '../domain/overload'
 import { day, WEEK_LABELS } from '../domain/program'
+import { fitSession } from '../domain/timefit'
 import { planSets } from '../domain/timefit'
+import { mondayOf } from '../domain/cycle'
 import type { ProgressState, Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { fmtClock, unlockAudio } from '../lib/device'
-import { startSession, type ActiveSession } from '../session'
+import { painLog, startSession, type ActiveSession } from '../session'
 import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
 import { MovesGrid } from './MovesGrid'
 import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
@@ -29,6 +31,39 @@ export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { 
       <div className="load">
         <div>{formatLoad(ex.load, settings, p.load)}</div>
         {up ? <span className="tag up">↑ new weight</span> : p.note ? <span className="small muted">{p.note.split(' — ')[0].replace('Same weight', 'same')}</span> : null}
+      </div>
+    </div>
+  )
+}
+
+function CareCard({ settings, onStart }: { settings: Settings; onStart: (a: ActiveSession) => void }) {
+  const info = useLiveQuery(async () => {
+    const since = mondayOf(Date.now())
+    const week = await db.sessions.filter((x) => x.dayId === 'care-triceps' && !!x.endedAt && x.startedAt >= since).count()
+    const pains = (await painLog()).filter((p) => p.dayId === 'care-triceps').slice(-3)
+    return { week, pains }
+  }, [])
+  const [busy, setBusy] = useState(false)
+  const start = async (id: 'care-triceps' | 'care-foosball') => {
+    unlockAudio()
+    setBusy(true)
+    onStart(await startSession(fitSession(day(id), 30), settings))
+  }
+  const careMin = Math.round(fitSession(day('care-triceps'), 30).estimatedSec / 60)
+  const warmMin = Math.round(fitSession(day('care-foosball'), 30).estimatedSec / 60)
+  const last = info?.pains[info.pains.length - 1]
+  const flag = (info?.pains.slice(-2).filter((p) => p.pain >= 6).length ?? 0) >= 2
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderColor: 'rgba(142,197,255,0.45)' }}>
+      <div className="between">
+        <h2>Triceps care</h2>
+        <span className="small muted">{info?.week ?? 0}/3 this week</span>
+      </div>
+      <div className="small muted">~{careMin} min · holds, kickbacks, close-grip push-ups, overhead extensions, forearm rotation.{last ? ` Last pain: ${last.pain}/10.` : ''}</div>
+      {flag && <div className="small" style={{ color: 'var(--rest)' }}>Pain was 6+ twice in a row. Keep the weights light and get it checked by a physio.</div>}
+      <div className="row">
+        <button className="btn accent-outline" style={{ flex: 1.2 }} disabled={busy} onClick={() => start('care-triceps')}>Start care</button>
+        <button className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => start('care-foosball')}>Pre-foosball · {warmMin} min</button>
       </div>
     </div>
   )
@@ -64,7 +99,7 @@ export function Today(props: { settings: Settings; onPickTime: () => void; onSta
 function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; settings: Settings; onPickTime: () => void; onStart: (a: ActiveSession) => void }) {
   const { dayId, scheduled, doneToday } = info
   const minutes = todaysMinutes(settings.defaultMinutes)
-  const plan = usePlan(dayId, minutes)
+  const plan = usePlan(dayId, minutes, settings.care)
   const t = day(dayId)
   const progress = useLiveQuery(() => db.progress.toArray(), []) ?? []
   const pmap = Object.fromEntries(progress.map((p) => [p.exerciseId, p]))
@@ -100,6 +135,7 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         {plan.cycle && <div className="small" style={{ marginTop: 4, color: plan.cycle.deload ? 'var(--info)' : 'var(--muted)' }}>{cycleLabel(plan.cycle)}</div>}
       </div>
       <BackupNudge />
+      {settings.care && <CareCard settings={settings} onStart={onStart} />}
 
       {doneToday && (
         <div className="card good small" style={{ fontSize: 13 }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>

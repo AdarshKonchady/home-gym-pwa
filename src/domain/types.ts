@@ -5,13 +5,14 @@ export type Muscle =
 export type Pattern = 'push' | 'pull' | 'squat' | 'hinge' | 'lunge' | 'arms' | 'raise' | 'legs' | 'calves' | 'core'
 
 /** How a lift is loaded. Drives load steps and formatting. */
-export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'bodyweight'
+export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'handle' | 'bodyweight'
 
 export type DemoKey =
   | 'bench-flat' | 'bench-incline' | 'pushup' | 'pullup' | 'chinup' | 'ohp-seated' | 'row-one-arm' | 'row-chest-supported'
   | 'curl-ez' | 'curl-incline' | 'dip' | 'skull-crusher' | 'lateral-raise'
   | 'goblet-squat' | 'split-squat' | 'rdl' | 'rdl-single' | 'step-up' | 'reverse-lunge'
   | 'leg-curl' | 'leg-extension' | 'calf-raise' | 'knee-raise' | 'leg-raise'
+  | 'tri-iso' | 'kickback' | 'oh-extension' | 'forearm-rotation'
 
 export interface Exercise {
   id: string
@@ -23,6 +24,8 @@ export interface Exercise {
   secondary: Muscle[]
   /** Unilateral: reps are per side, load is per hand. */
   perSide?: boolean
+  /** Timed hold: the rep range is seconds. */
+  hold?: boolean
   /** Starting load in the lift's own unit (lb per hand for PowerBlock, kg added for plates). */
   startLoad: number
   cues: string[]
@@ -46,6 +49,8 @@ export interface DayTemplate {
   slots: Slot[]
   /** Added only when there is spare time, in order. */
   extras: Slot[]
+  /** General warm-up time for this day (defaults to the standard warm-up). */
+  warmupSec?: number
 }
 
 export interface Settings {
@@ -57,6 +62,8 @@ export interface Settings {
   defaultMinutes: number
   sound: boolean
   voice: boolean
+  /** Triceps-care add-on: extra routine, pain checks, dips swapped out. */
+  care: boolean
   setupDone: boolean
 }
 

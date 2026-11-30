@@ -22,6 +22,7 @@ All of it is editable on the **Gear** tab.
 - **Guided warm-ups**: ramp sets (50% × 8, 75% × 4) before the first main lift, one set before the second.
 - **Voice cues**: set intros, spoken rep counts, "last rep", and a rest countdown (Gear tab to turn off).
 - **Editable program**: reorder, swap, add or remove exercises, change sets, reps and rest per day, or create custom exercises. Reset any day to the default.
+- **Triceps care** (Gear tab): a ~20-minute routine 3× a week (isometric holds, slow kickbacks, close-grip push-ups, overhead extensions, forearm rotation) and a 4-minute pre-foosball warm-up. A pain check after each care session decides the weights (0–3 progress, 4–5 hold, 6+ one step lighter). While it is on, dips are swapped for close-grip push-ups and triceps sets stop 2+ reps short of failure.
 - **Progress**: estimated-max trend per lift, hard sets per muscle this week vs. target, best sets, history.
 - **Offline and private**: everything is stored on the device (IndexedDB), with persistent storage requested so the browser does not clear it. Back up to Google Drive, Files or iCloud from the share sheet; the Today screen reminds you weekly once you have a few workouts.
 

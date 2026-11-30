@@ -22,6 +22,22 @@ export const BASE_DAYS: DayTemplate[] = [
     extras: [s('leg-curl', 2, 10, 15, 60)] },
 ]
 
+/** Triceps-care routines: not part of the training rotation. */
+export const CARE_DAYS: DayTemplate[] = [
+  { id: 'care-triceps', name: 'Triceps care', group: 'upper', bias: 'strength routine', warmupSec: 60,
+    slots: [s('tri-iso-hold', 3, 30, 45, 30), s('db-kickback', 2, 12, 15, 30), s('close-grip-pushup', 2, 8, 12, 60),
+      s('oh-tri-ext', 2, 12, 15, 45), s('forearm-rotation', 2, 12, 15, 30)],
+    extras: [] },
+  { id: 'care-foosball', name: 'Foosball warm-up', group: 'upper', bias: 'before you play', warmupSec: 0,
+    slots: [s('tri-iso-hold', 2, 30, 30, 30), s('forearm-rotation', 1, 10, 10, 30)],
+    extras: [] },
+]
+
+export const isCareDay = (id: string) => id.startsWith('care-')
+
+/** While triceps care is on, these lifts are swapped for gentler ones. */
+export const CARE_SWAPS: Record<string, string> = { dips: 'close-grip-pushup' }
+
 /** Mon=1 … Sun=0 (JS getDay) -> day id, or null for rest. */
 export const WEEK: Record<number, string | null> = { 1: 'upper-a', 2: 'lower-a', 3: null, 4: 'upper-b', 5: 'lower-b', 6: null, 0: null }
 
@@ -41,7 +57,7 @@ export function setProgramOverrides(o: ProgramOverrides | undefined, exists: (id
 }
 
 export function baseDay(id: string): DayTemplate {
-  const d = BASE_DAYS.find((x) => x.id === id)
+  const d = BASE_DAYS.find((x) => x.id === id) ?? CARE_DAYS.find((x) => x.id === id)
   if (!d) throw new Error(`Unknown day ${id}`)
   return d
 }
