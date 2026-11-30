@@ -15,7 +15,7 @@ import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
 import { MovesGrid } from './MovesGrid'
 import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
 
-export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number }) {
+export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number; restLabel?: string }) {
   const ex = exercise(slot.exerciseId)
   const p = progress ?? initialState(slot, settings)
   const up = p.note?.startsWith('Up to the next weight')
@@ -24,7 +24,7 @@ export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot;
       <div className="thumb"><Demo demo={ex.demo} still={0.35} label="" crop /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="name">{ex.name}</div>
-        <div className="sub">{slot.sets} × {slot.repMin}–{slot.repMax}{ex.perSide ? ' each side' : ''} · {fmtClock(restSec)} rest</div>
+        <div className="sub">{slot.sets} × {slot.repMin}–{slot.repMax}{ex.perSide ? ' each side' : ''} · {restLabel ?? `${fmtClock(restSec)} rest`}</div>
       </div>
       <div className="load">
         <div>{formatLoad(ex.load, settings, p.load)}</div>
@@ -120,8 +120,9 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         {plan.blocks.map((b, i) =>
           b.items.length > 1 ? (
             <div key={i} className="superset-group">
-              <span className="tag superset" style={{ alignSelf: 'flex-start' }}>Superset · {b.sets} rounds · {fmtClock(b.restSec)} rest after both</span>
-              {b.items.map((s) => <ExerciseRow key={s.exerciseId} slot={s} settings={settings} progress={pmap[s.exerciseId]} restSec={b.restSec} />)}
+              <span className="tag superset" style={{ alignSelf: 'flex-start' }}>Superset · {b.sets} rounds · back-to-back, rest after both</span>
+              {b.items.map((s, j) => <ExerciseRow key={s.exerciseId} slot={s} settings={settings} progress={pmap[s.exerciseId]} restSec={b.restSec}
+                restLabel={j < b.items.length - 1 ? `then ${exercise(b.items[j + 1].exerciseId).name.split(' (')[0]}, no rest` : `then ${fmtClock(b.restSec)} rest`} />)}
             </div>
           ) : (
             <ExerciseRow key={i} slot={b.items[0]} settings={settings} progress={pmap[b.items[0].exerciseId]} restSec={b.restSec} />

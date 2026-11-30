@@ -358,7 +358,9 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   }, [left, settings.sound, onDone])
 
   const nex = nw ? exercise(nw.slot.exerciseId) : null
-  const label = step.reason === 'switch' ? 'Switch' : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : 'Rest'
+  const shortName = nexName.replace(/^(Flat |Seated |One-arm |Chest-supported |Standing |Single-leg )/, '')
+  const label = step.reason === 'switch' ? `Go to ${shortName}` : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : 'Rest'
+  const pairRest = nw ? a.plan.blocks[nw.block]?.restSec : undefined
   const nextLoad = nw && nex ? (nw.kind === 'warmup' ? warmLoad(a, nw, settings) : a.loads[nex.id]) : 0
   const nextReps = nw && nex ? (nw.kind === 'warmup' ? nw.reps : a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin) : 0
   return (
@@ -368,9 +370,9 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '14px 0 4px' }}>
         <div className="ring" style={{ width: 224, height: 224, background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
           <div style={{ width: 200, height: 200, background: 'var(--bg)' }}>
-            <div className="muted" style={{ fontSize: 13 }}>{label}</div>
+            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 16px' }}>{label}</div>
             <div className="big-num" style={{ fontSize: 60, letterSpacing: -1 }}>{fmtClock(left)}</div>
-            <div className="muted" style={{ fontSize: 13 }}>of {fmtClock(step.sec)} · beeps at 0:03</div>
+            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
         </div>
       </div>
@@ -387,8 +389,8 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           </div>
         </>
       )}
-      <ActionBar label="Skip rest" onClick={() => { finished.current = true; onDone() }}
-        secondary={<>
+      <ActionBar label={step.reason === 'switch' ? `Start ${shortName} now` : 'Skip rest'} onClick={() => { finished.current = true; onDone() }}
+        secondary={step.reason === 'switch' ? undefined : <>
           <button className="btn" style={{ flex: 1 }} onClick={() => setActive({ ...a, restEndsAt: Math.max(Date.now(), endsAt - 15000) })} aria-label="15 seconds less rest">−15 s</button>
           <button className="btn" style={{ flex: 1 }} onClick={() => setActive({ ...a, restEndsAt: endsAt + 30000 })} aria-label="30 seconds more rest">+30 s</button>
         </>} />

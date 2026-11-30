@@ -98,7 +98,7 @@ export function formatLoad(kind: LoadKind, s: Settings, load: number): string {
     case 'bar': return s.barKg != null ? `${s.barKg + load} kg` : load > 0 ? `Bar + ${load} kg` : 'Bar'
     case 'ezbar': return s.ezKg != null ? `${s.ezKg + load} kg` : load > 0 ? `Bar + ${load} kg` : 'Bar'
     case 'leg': return `${load} kg`
-    case 'bodyweight': return load > 0 ? `BW + ${load}` : 'BW'
+    case 'bodyweight': return load > 0 ? `Bodyweight + ${load}` : 'Bodyweight'
   }
 }
 
@@ -109,6 +109,6 @@ export function setupHint(kind: LoadKind, s: Settings, load: number): string {
     case 'bar':
     case 'ezbar': return platesPerSide(s.plates, load)
     case 'leg': return load > 0 ? `${load} kg on the leg attachment` : 'No plates'
-    case 'bodyweight': return 'Bodyweight'
+    case 'bodyweight': return 'no equipment to set up'
   }
 }
