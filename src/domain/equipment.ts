@@ -46,7 +46,8 @@ export function loadSteps(kind: LoadKind, s: Settings): number[] {
     case 'powerblock': return powerblockSettings(s.pbStage)
     case 'bar':
     case 'ezbar': return barLoads(s.plates)
-    case 'leg': return legLoads(s.plates)
+    case 'leg':
+    case 'handle': return legLoads(s.plates)
     case 'bodyweight': return [0]
   }
 }
@@ -98,6 +99,7 @@ export function formatLoad(kind: LoadKind, s: Settings, load: number): string {
     case 'bar': return s.barKg != null ? `${s.barKg + load} kg` : load > 0 ? `Bar + ${load} kg` : 'Bar'
     case 'ezbar': return s.ezKg != null ? `${s.ezKg + load} kg` : load > 0 ? `Bar + ${load} kg` : 'Bar'
     case 'leg': return `${load} kg`
+    case 'handle': return load > 0 ? `${load} kg on one end` : 'Empty handle'
     case 'bodyweight': return load > 0 ? `Bodyweight + ${load}` : 'Bodyweight'
   }
 }
@@ -109,6 +111,7 @@ export function setupHint(kind: LoadKind, s: Settings, load: number): string {
     case 'bar':
     case 'ezbar': return platesPerSide(s.plates, load)
     case 'leg': return load > 0 ? `${load} kg on the leg attachment` : 'No plates'
+    case 'handle': return load > 0 ? `${load} kg on one end of the dumbbell handle, other end empty` : 'Empty dumbbell handle'
     case 'bodyweight': return 'no equipment to set up'
   }
 }

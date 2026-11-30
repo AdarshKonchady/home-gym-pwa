@@ -94,6 +94,14 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         <input type="checkbox" checked={s.sound} onChange={(e) => update({ sound: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
       </label>
 
+      <label className="card toggle" style={{ alignItems: 'flex-start', gap: 12 }}>
+        <span>
+          <span style={{ display: 'block', fontWeight: 600 }}>Triceps care</span>
+          <span className="small muted">Adds a ~20-minute routine (3× a week) and a 4-minute pre-foosball warm-up on Today, a pain check after each one, swaps dips for close-grip push-ups, and keeps triceps sets 2+ reps short of failure. Turn off once you've been pain-free for 2 weeks.</span>
+        </span>
+        <input type="checkbox" checked={s.care} onChange={(e) => update({ care: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+      </label>
+
       <label className="card toggle">
         <span>Voice cues (set intros, rep counts, rest countdown)</span>
         <input type="checkbox" checked={s.voice} onChange={(e) => { update({ voice: e.target.checked }); setVoiceEnabled(e.target.checked); if (e.target.checked) say('Voice cues on') }} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 }} />

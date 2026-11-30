@@ -70,6 +70,8 @@ export interface Frame {
   chest?: Pt
   farOffset?: Pt
   prop?: Prop
+  /** Draw the prop in the far hand too (false when that hand is bracing on a bench). */
+  farProp?: boolean
   /** Prop position offset from the hand. */
   propAt?: Pt
   back?: ReactNode[]
@@ -98,7 +100,7 @@ export function person(f: Frame): ReactNode[] {
   const fHand = j.fHand ?? j.hand
   leg(fo(j.hip), fo(j.fKnee ?? j.knee), fo(j.fAnkle ?? j.ankle), fo(j.fToe ?? j.toe), true)
   arm(fo(j.sh), fo(j.fElbow ?? j.elbow), fo(fHand), true)
-  out.push(...prop(f.prop ?? null, fo(propAt(fHand)), true))
+  if (f.farProp !== false) out.push(...prop(f.prop ?? null, fo(propAt(fHand)), true))
   hand(fo(fHand), true)
 
   const { sh, hip } = j

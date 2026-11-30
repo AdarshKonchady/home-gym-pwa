@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultMinutes: 45,
   sound: true,
   voice: true,
+  care: false,
   setupDone: false,
 }
 

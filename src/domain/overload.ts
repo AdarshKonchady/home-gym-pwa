@@ -33,8 +33,26 @@ export function afterDeload(prev: ProgressState, logs: SetLog[]): ProgressState 
   return { ...prev, load: logs[0].load, stallCount: 0, sessions: (prev.sessions ?? 0) + 1, note: 'Deload done — back to normal next week' }
 }
 
+/** After a care session: pain decides whether weights move. 0–3 normal, 4–5 hold, 6+ one step lighter. */
+export function afterCare(prev: ProgressState, slot: Slot, logs: SetLog[], settings: Settings, pain: number): ProgressState {
+  if (logs.length === 0) return prev
+  if (pain <= 3) return nextTarget(prev, slot, logs, settings)
+  const ex = exercise(slot.exerciseId)
+  const used = logs[0].load
+  if (pain <= 5) return { ...prev, load: used, sessions: (prev.sessions ?? 0) + 1, note: 'Sore today — same weight next time' }
+  return { ...prev, load: stepDown(ex.load, settings, used), stallCount: 0, sessions: (prev.sessions ?? 0) + 1,
+    repGoal: logs.map(() => slot.repMin), note: ex.hold ? 'Painful — press at about 50% effort next time' : 'Painful — one step lighter next time' }
+}
+
 function progress(prev: ProgressState, slot: Slot, logs: SetLog[], settings: Settings): ProgressState {
   const ex = exercise(slot.exerciseId)
+  if (ex.hold) {
+    const secs = logs.map((l) => l.reps)
+    const all = secs.every((x) => x >= slot.repMax)
+    return { ...prev, load: 0, lastTotalReps: secs.reduce((a, b) => a + b, 0), stallCount: 0, topStreak: 0,
+      repGoal: logs.map((l) => Math.min(slot.repMax, Math.max(slot.repMin, l.reps + 5))),
+      note: all ? 'Full holds — press a little harder next time' : 'Add about 5 s per hold' }
+  }
   const usedLoad = logs[0].load
   const reps = logs.map((l) => l.reps)
   const total = reps.reduce((a, b) => a + b, 0)

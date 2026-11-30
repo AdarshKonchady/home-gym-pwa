@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { calibrate } from '../domain/calibrate'
 import { formatLoad, setupHint, snapLoad, stepDown, stepUp } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
-import { day } from '../domain/program'
+import { day, isCareDay } from '../domain/program'
 import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
@@ -131,37 +131,50 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const ex = exercise(step.slot.exerciseId)
   const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
   const deload = !!a.plan.cycle?.deload
+  const hold = !!ex.hold
+  const careSession = isCareDay(a.plan.dayId)
+  const gentle = settings.care && !careSession && ex.primary.includes('triceps')
   const [reps, setReps] = useState(goal)
-  const [rir, setRir] = useState(deload ? 3 : 1)
+  const [rir, setRir] = useState(deload || hold ? 3 : gentle ? 2 : 1)
   const [started] = useState(() => Date.now())
   const [swapOpen, setSwapOpen] = useState(false)
   const now = useNow(200)
   const load = a.loads[ex.id]
   const elapsed = (now - started) / 1000
-  const expected = goal * REP_SEC
+  const expected = hold ? goal : goal * REP_SEC
   const inRep = elapsed % REP_SEC
-  const cue = inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
+  const cue = hold
+    ? (elapsed < goal ? `Hold… ${Math.ceil(goal - elapsed)}` : 'Release')
+    : inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
   const lastCue = useRef('')
   const repNow = Math.floor(elapsed / REP_SEC) + 1
   const lastRep = useRef(0)
   useEffect(() => {
-    say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps.`)
+    if (hold) say(`Hold. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. Press at about seventy percent for ${numberWord(goal)} seconds.`)
+    else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps.`)
     // announce once per set
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
     const phase = cue.split('…')[0]
-    if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' ? 990 : 660, 70, 0.15)
+    if (hold) {
+      if (phase === 'Release' && lastCue.current !== 'Release') { if (settings.sound) beep(1046, 300, 0.3); buzz(200); say('Release') }
+    } else if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' ? 990 : 660, 70, 0.15)
     lastCue.current = phase
-  }, [cue, settings.sound, elapsed, expected])
+  }, [cue, settings.sound, elapsed, expected, hold])
+  useEffect(() => {
+    if (!hold || goal < 20) return
+    const left = Math.ceil(goal - elapsed)
+    if (left === 10 && lastRep.current !== -10) { lastRep.current = -10; say('Ten seconds') }
+  }, [hold, goal, elapsed])
   useEffect(() => {
     // count reps out loud after the intro has had time to finish
-    if (elapsed < 4 || repNow === lastRep.current || repNow > goal + 1) return
+    if (hold || elapsed < 4 || repNow === lastRep.current || repNow > goal + 1) return
     lastRep.current = repNow
     if (repNow === goal) say('Last rep', { interrupt: true })
     else if (repNow > goal) say('Finish the set')
     else say(numberWord(repNow))
-  }, [repNow, elapsed, goal])
+  }, [repNow, elapsed, goal, hold])
   const done = a.logs.filter((l) => l.exerciseId === ex.id)
 
   const setLoad = (v: number) => setActive({ ...a, loads: { ...a.loads, [ex.id]: v } })
@@ -187,9 +200,10 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     <>
       <div className="demo">
         <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
-        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{step.slot.repMin}–{step.slot.repMax} reps{ex.perSide ? ' each side' : ''}</div>
+        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? `${goal} s hold` : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`}</div>
         {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
-        {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>Finding your weight</div>}
+        {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
+        {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
       </div>
       <div className="between">
         <div style={{ minWidth: 0 }}>
@@ -226,34 +240,34 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div className="small muted">Tempo 3-1-1 · rep {Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}</div>
+          <div className="small muted">{hold ? `Hold ${goal} s at about 70% effort` : `Tempo 3-1-1 · rep ${Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}`}</div>
           <div className="big-num" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 2 }}>{elapsed < expected + 1 ? cue : 'Finish set'}</div>
         </div>
       </div>
 
-      <div className="between">
+      {!hold && <div className="between">
         <div className="stepper" style={{ flex: 1 }}>
           <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight'}>−</button>
           <div className="val" style={{ fontSize: 16 }}>{formatLoad(ex.load, settings, load)}</div>
           <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight'}>+</button>
         </div>
-      </div>
+      </div>}
 
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
-          <div className="small muted" style={{ marginBottom: 6 }}>Reps</div>
+          <div className="small muted" style={{ marginBottom: 6 }}>{hold ? 'Seconds held' : 'Reps'}</div>
           <div className="stepper">
-            <button onClick={() => setReps((r) => Math.max(0, r - 1))} aria-label="Fewer reps">−</button>
+            <button onClick={() => setReps((r) => Math.max(0, r - (hold ? 5 : 1)))} aria-label={hold ? 'Fewer seconds' : 'Fewer reps'}>−</button>
             <span className="val">{reps}</span>
-            <button onClick={() => setReps((r) => r + 1)} aria-label="More reps">+</button>
+            <button onClick={() => setReps((r) => r + (hold ? 5 : 1))} aria-label={hold ? 'More seconds' : 'More reps'}>+</button>
           </div>
         </div>
-        <div style={{ flex: 1.3 }}>
+        {!hold && <div style={{ flex: 1.3 }}>
           <div className="small muted" style={{ marginBottom: 6 }} id="rir-label">Reps left in tank</div>
           <div className="pills" role="group" aria-labelledby="rir-label">
             {[0, 1, 2, 3].map((v) => <button key={v} aria-pressed={rir === v} onClick={() => setRir(v)}>{v === 3 ? '3+' : v}</button>)}
           </div>
-        </div>
+        </div>}
       </div>
 
       <ActionBar label="Set done" icon={<IconCheck />} onClick={logSet} />
@@ -399,26 +413,47 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
 }
 
 function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings; onDone: () => void }) {
-  const [saving, setSaving] = useState(true)
-  useEffect(() => {
-    let alive = true
-    if (saved.has(a.sessionId)) { setSaving(false); return }
+  const care = isCareDay(a.plan.dayId)
+  const [pain, setPain] = useState<number | null>(null)
+  const [saving, setSaving] = useState(!care)
+  const [savedOk, setSavedOk] = useState(false)
+  const save = (p?: number) => {
+    if (saved.has(a.sessionId)) { setSaving(false); setSavedOk(true); return }
     saved.add(a.sessionId)
-    finishSession(a, settings).finally(() => alive && setSaving(false))
-    return () => { alive = false }
-  }, [a, settings])
+    setSaving(true)
+    finishSession(a, settings, p).finally(() => { setSaving(false); setSavedOk(true) })
+  }
+  useEffect(() => {
+    if (!care) save()
+    // save once on arrival for regular sessions; care sessions wait for the pain check
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [endedAt] = useState(() => Date.now())
   const mins = Math.round((endedAt - a.startedAt) / 60000)
   const byEx = [...new Set(a.logs.map((l) => l.exerciseId))]
+  const painNote = pain == null ? '' : pain <= 3 ? 'Good — weights progress as normal.' : pain <= 5 ? 'Sore — weights stay the same next time.' : 'Painful — next time is one step lighter. If this keeps happening, get it checked by a physio.'
   return (
     <main className="screen">
-      <div className="eyebrow">Workout complete</div>
+      <div className="eyebrow">{care ? `${day(a.plan.dayId).name} complete` : 'Workout complete'}</div>
       <h1>Nice work.</h1>
       <div className="row">
         <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{a.logs.length}</div><div className="small muted">sets</div></div>
         <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{mins}</div><div className="small muted">minutes</div></div>
         <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{byEx.length}</div><div className="small muted">exercises</div></div>
       </div>
+      {care && (
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <h2 id="pain-q">How did the triceps feel during this?</h2>
+          <div className="small muted">0 = nothing, 10 = worst. Up to 3 is fine and expected.</div>
+          <div role="group" aria-labelledby="pain-q" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 4 }}>
+            {Array.from({ length: 11 }, (_, v) => (
+              <button key={v} aria-pressed={pain === v} disabled={savedOk} onClick={() => setPain(v)}
+                style={{ minHeight: 44, borderRadius: 10, fontWeight: 700, border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: pain === v ? 'rgba(200,242,90,0.12)' : v <= 3 ? 'var(--card)' : v <= 5 ? 'rgba(255,159,69,0.10)' : 'rgba(255,107,107,0.12)' }}>{v}</button>
+            ))}
+          </div>
+          {painNote && <div className="small" style={{ color: pain! <= 3 ? 'var(--accent)' : 'var(--rest)' }}>{painNote}</div>}
+        </div>
+      )}
       <div className="scroll">
         {byEx.map((id) => {
           const ex = exercise(id)
@@ -426,13 +461,15 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
           return (
             <div key={id} className="card tight">
               <div className="name" style={{ fontWeight: 600 }}>{ex.name}</div>
-              <div className="small muted" style={{ marginTop: 2 }}>{logs.map((l) => `${formatLoad(ex.load, settings, l.load)} × ${l.reps}`).join(' · ')}</div>
+              <div className="small muted" style={{ marginTop: 2 }}>{logs.map((l) => ex.hold ? `${l.reps} s` : `${formatLoad(ex.load, settings, l.load)} × ${l.reps}`).join(' · ')}</div>
             </div>
           )
         })}
       </div>
-      <div className="small muted">{saving ? 'Saving and working out next targets…' : 'Saved. Next targets are on the Today screen.'}</div>
-      <button className="btn primary" onClick={onDone} disabled={saving}>Done</button>
+      <div className="small muted">{saving ? 'Saving and working out next targets…' : savedOk ? 'Saved. Next targets are on the Today screen.' : 'Pick a number to save.'}</div>
+      {care && !savedOk
+        ? <button className="btn primary" disabled={pain == null || saving} onClick={() => save(pain!)}>Save</button>
+        : <button className="btn primary" onClick={onDone} disabled={saving}>Done</button>}
     </main>
   )
 }

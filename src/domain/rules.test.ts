@@ -9,7 +9,7 @@ import { fitSession, mainLifts, planSets } from './timefit'
 import type { Exercise, Settings, SetLog, Slot } from './types'
 import { buildSteps } from '../session'
 
-const settings: Settings = { pbStage: 1, plates: { '2.5': 4, '5': 2 }, barKg: null, ezKg: null, defaultMinutes: 60, sound: true, voice: false, setupDone: true }
+const settings: Settings = { pbStage: 1, plates: { '2.5': 4, '5': 2 }, barKg: null, ezKg: null, defaultMinutes: 60, sound: true, voice: false, care: false, setupDone: true }
 const WEEK = 7 * 86400000
 const logs = (load: number, reps: number[], rir: number[]): SetLog[] =>
   reps.map((r, i) => ({ sessionId: 1, exerciseId: 'x', setIndex: i, load, reps: r, rir: rir[i], at: 0 }))
