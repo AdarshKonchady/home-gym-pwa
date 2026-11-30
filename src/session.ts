@@ -94,13 +94,16 @@ export async function startSession(plan: SessionPlan, settings: Settings): Promi
   for (const b of plan.blocks) for (const s of b.items) {
     const t = await targetFor(s, settings)
     loads[s.exerciseId] = t.load
-    if ((t.sessions ?? 0) < CALIBRATION_SESSIONS && exercise(s.exerciseId).load !== 'bodyweight') calibrating.push(s.exerciseId)
+    if ((t.sessions ?? 0) < CALIBRATION_SESSIONS && exercise(s.exerciseId).load !== 'bodyweight' && !isWarmupOnly(plan.dayId)) calibrating.push(s.exerciseId)
     goals[s.exerciseId] = Array.from({ length: s.sets }, (_, i) => t.repGoal[i] ?? t.repGoal[t.repGoal.length - 1] ?? s.repMin)
   }
   const a: ActiveSession = { sessionId, plan, steps: buildSteps(plan), idx: 0, startedAt: Date.now(), restEndsAt: null, logs: [], loads, goals, calibrating }
   saveActive(a)
   return a
 }
+
+/** Warm-up routines: logged, but they never move weights. */
+export const isWarmupOnly = (dayId: string) => dayId === 'care-foosball'
 
 export interface PainEntry { at: number; pain: number; dayId: string }
 
@@ -117,7 +120,8 @@ export async function finishSession(a: ActiveSession, settings: Settings, pain?:
     if (a.logs.length) await db.sets.bulkAdd(a.logs)
     await db.sessions.update(a.sessionId, { endedAt: Date.now() })
     const done = new Set(a.logs.map((l) => l.exerciseId))
-    for (const b of a.plan.blocks) for (const slot of b.items) {
+    // a warm-up is logged but never changes your training weights
+    if (!isWarmupOnly(a.plan.dayId)) for (const b of a.plan.blocks) for (const slot of b.items) {
       if (!done.has(slot.exerciseId)) continue
       const logs = a.logs.filter((l) => l.exerciseId === slot.exerciseId)
       const prev = await targetFor(slot, settings)

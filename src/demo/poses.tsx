@@ -422,11 +422,8 @@ function pullFrame(t: number, chin: boolean): Frame {
   }
 }
 
-/** Front view for lateral raises: arms rise out to the sides. */
-function lateralRaise(u: number): ReactNode[] {
-  const t = liftFirst(u)
-  const cx = 240, fl = 278
-  const hipY = 176, shY = 108
+/** Front-view body below the arms: legs, shorts, torso. */
+function frontBody(cx: number, hipY: number, shY: number, fl: number): ReactNode[] {
   const out: ReactNode[] = [floor(fl), shadow(cx, fl + 1, 90)]
   for (const side of [-1, 1]) {
     const hip: Pt = [cx + side * 9, hipY + 6]
@@ -437,9 +434,26 @@ function lateralRaise(u: number): ReactNode[] {
     out.push(...taper(hip, lerp2(hip, knee, 0.6), 12, 10.5, C.shorts, C.shortsLine))
   }
   out.push(rect([cx, hipY + 2], 40, 22, C.shorts, C.shortsLine, 8))
-  // torso
   out.push(<polygon key="torso-o" points={`${cx - 24},${shY - 4} ${cx + 24},${shY - 4} ${cx + 19},${hipY} ${cx - 19},${hipY}`} fill={C.shirtLine} />)
   out.push(<polygon key="torso" points={`${cx - 22},${shY - 2} ${cx + 22},${shY - 2} ${cx + 17},${hipY - 2} ${cx - 17},${hipY - 2}`} fill={C.shirt} />)
+  return out
+}
+
+function frontHead(cx: number, shY: number): ReactNode[] {
+  const hc: Pt = [cx, shY - 26]
+  return [
+    ...taper([cx, shY - 2], [cx, shY - 12], 6, 5.5, C.skin, C.skinLine),
+    dot(hc, 13.6, C.skinLine), dot(hc, 12.2, C.skin),
+    <path key="hair" d={`M ${cx - 12.5} ${hc[1] - 1} A 12.5 12.5 0 0 1 ${cx + 12.5} ${hc[1] - 1} Q ${cx} ${hc[1] - 8} ${cx - 12.5} ${hc[1] - 1} Z`} fill={C.hair} />,
+    dot([cx - 4.5, hc[1] + 1], 1.5, C.hair), dot([cx + 4.5, hc[1] + 1], 1.5, C.hair),
+  ]
+}
+
+/** Front view for lateral raises: arms rise out to the sides. */
+function lateralRaise(u: number): ReactNode[] {
+  const t = liftFirst(u)
+  const cx = 240, hipY = 176, shY = 108
+  const out = frontBody(cx, hipY, shY, 278)
   for (const side of [-1, 1]) {
     const sh: Pt = [cx + side * 22, shY + 2]
     const a = side > 0 ? lerp(-82, 6, t) : 180 - lerp(-82, 6, t)
@@ -448,14 +462,47 @@ function lateralRaise(u: number): ReactNode[] {
     out.push(...taper(sh, elbow, 7.5, 5.8, C.skin, C.skinLine), ...taper(elbow, hand, 5.8, 4.3, C.skin, C.skinLine))
     out.push(rect(add(hand, [side * 4, 0]), 20, 18, C.eq, C.eqHi, 3), dot(hand, 5.6, C.skinLine), dot(hand, 4.4, C.skin))
   }
-  out.push(...taper([cx, shY - 2], [cx, shY - 12], 6, 5.5, C.skin, C.skinLine))
-  const hc: Pt = [cx, shY - 26]
-  out.push(dot(hc, 13.6, C.skinLine), dot(hc, 12.2, C.skin), <path key="hair" d={`M ${cx - 12.5} ${hc[1] - 1} A 12.5 12.5 0 0 1 ${cx + 12.5} ${hc[1] - 1} Q ${cx} ${hc[1] - 8} ${cx - 12.5} ${hc[1] - 1} Z`} fill={C.hair} />)
-  out.push(dot([cx - 4.5, hc[1] + 1], 1.5, C.hair), dot([cx + 4.5, hc[1] + 1], 1.5, C.hair))
+  out.push(...frontHead(cx, shY))
+  return out
+}
+
+/**
+ * Front view for forearm rotation: elbows at the sides bent 90°, forearms pointing at the viewer,
+ * each one-end-loaded handle swings like a windshield wiper as the palm turns down and up.
+ */
+function forearmRotation(u: number): ReactNode[] {
+  const cx = 240, hipY = 176, shY = 108
+  // slow, even sweep: palms down (thumbs and handles tip inward), back through upright, palms up (tip outward)
+  const sw = Math.sin(2 * Math.PI * u)
+  const phi = sw > 0 ? 45 * sw : 62 * sw
+  const out = frontBody(cx, hipY, shY, 278)
+  const R = 40
+  for (const side of [-1, 1]) {
+    const sh: Pt = [cx + side * 22, shY + 2]
+    const elbow: Pt = [cx + side * 31, shY + 40]
+    const hand: Pt = [cx + side * 48, shY + 50]
+    const base = 90 + side * phi
+    const tip = P(hand, base, R)
+    // range guide
+    const a0 = (90 - (side > 0 ? 62 : 45)) * Math.PI / 180, a1 = (90 + (side > 0 ? 45 : 62)) * Math.PI / 180
+    out.push(<path key={`arc${side}`} d={`M ${hand[0] + R * Math.cos(a0)} ${hand[1] - R * Math.sin(a0)} A ${R} ${R} 0 0 0 ${hand[0] + R * Math.cos(a1)} ${hand[1] - R * Math.sin(a1)}`} fill="none" stroke={C.floor} strokeWidth={2} strokeDasharray="4 5" />)
+    out.push(...taper(sh, elbow, 7.5, 6.2, C.skin, C.skinLine))
+    // forearm pointing toward the viewer: a short, wide segment ending in the fist
+    out.push(...taper(elbow, hand, 6.4, 6.8, C.skin, C.skinLine))
+    out.push(line(hand, tip, 6, C.eqHi), line(hand, tip, 4, C.steel))
+    const n: Pt = [Math.cos((base - 90) * Math.PI / 180), -Math.sin((base - 90) * Math.PI / 180)]
+    out.push(<polygon key={`plate${side}`} points={[[tip[0] + n[0] * 14, tip[1] + n[1] * 14], [tip[0] - n[0] * 14, tip[1] - n[1] * 14]].map(([x, y]) => `${x},${y}`).join(' ')} stroke={C.eqHi} strokeWidth={9} strokeLinecap="round" fill="none" />)
+    out.push(<polygon key={`plateIn${side}`} points={[[tip[0] + n[0] * 14, tip[1] + n[1] * 14], [tip[0] - n[0] * 14, tip[1] - n[1] * 14]].map(([x, y]) => `${x},${y}`).join(' ')} stroke={C.plate} strokeWidth={6} strokeLinecap="round" fill="none" />)
+    out.push(dot(hand, 7.4, C.skinLine), dot(hand, 6.2, C.skin))
+  }
+  out.push(...frontHead(cx, shY))
+  const label = phi > 25 ? 'palms down' : phi < -25 ? 'palms up' : ''
+  if (label) out.push(<text key="lbl" x={cx} y={302} textAnchor="middle" fontSize={16} fontWeight={600} fill={C.accent} fontFamily="Inter, system-ui, sans-serif">{label}</text>)
   return out
 }
 
 export function demoFrame(key: DemoKey, u: number): ReactNode[] {
   if (key === 'lateral-raise') return lateralRaise(u)
+  if (key === 'forearm-rotation') return forearmRotation(u)
   return person(POSES[key](u))
 }

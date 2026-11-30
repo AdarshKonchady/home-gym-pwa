@@ -55,3 +55,21 @@ describe('triceps care', () => {
     expect(ub.extras.map((s) => s.exerciseId)).not.toContain('dips')
   })
 })
+
+describe('foosball warm-up', () => {
+  it('never calibrates or changes weights', async () => {
+    const { startSession, finishSession, isWarmupOnly } = await import('../session')
+    const { db } = await import('../db')
+    expect(isWarmupOnly('care-foosball')).toBe(true)
+    const plan = fitSession(day('care-foosball'), 30)
+    const a = await startSession(plan, settings)
+    expect(a.calibrating).toEqual([])
+    const logsDone = [
+      { sessionId: a.sessionId, exerciseId: 'tri-iso-hold', setIndex: 0, load: 0, reps: 30, rir: 3, at: 1 },
+      { sessionId: a.sessionId, exerciseId: 'forearm-rotation', setIndex: 0, load: 2.5, reps: 10, rir: 3, at: 2 },
+    ]
+    await finishSession({ ...a, logs: logsDone }, settings)
+    expect(await db.progress.get('forearm-rotation')).toBeUndefined()
+    expect(await db.sets.where('sessionId').equals(a.sessionId).count()).toBe(2)
+  })
+})

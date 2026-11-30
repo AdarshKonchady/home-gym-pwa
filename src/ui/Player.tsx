@@ -200,10 +200,10 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     <>
       <div className="demo">
         <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
-        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? `${goal} s hold` : `${step.slot.repMin}–${step.slot.repMax} reps${ex.perSide ? ' each side' : ''}`}</div>
+        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? `${goal} s hold` : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`}</div>
         {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
         {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
-        {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>Finding your weight</div>}
+        {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
       </div>
       <div className="between">
         <div style={{ minWidth: 0 }}>

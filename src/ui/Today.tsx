@@ -26,7 +26,7 @@ export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { 
       <div className="thumb"><Demo demo={ex.demo} still={0.35} label="" crop /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="name">{ex.name}</div>
-        <div className="sub">{slot.sets} × {slot.repMin}–{slot.repMax}{ex.perSide ? ' each side' : ''} · {restLabel ?? `${fmtClock(restSec)} rest`}</div>
+        <div className="sub">{slot.sets} × {slot.repMin === slot.repMax ? slot.repMin : `${slot.repMin}–${slot.repMax}`}{ex.perSide ? ' each side' : ''} · {restLabel ?? `${fmtClock(restSec)} rest`}</div>
       </div>
       <div className="load">
         <div>{formatLoad(ex.load, settings, p.load)}</div>

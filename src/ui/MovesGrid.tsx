@@ -82,7 +82,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose }: { title
               </button>
               <div style={{ padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25 }}>{ex.name}</div>
-                <div className="small muted">{it.slot.sets} × {it.slot.repMin}–{it.slot.repMax}{it.load != null ? ` · ${formatLoad(ex.load, settings, it.load)}` : ''}</div>
+                <div className="small muted">{it.slot.sets} × {it.slot.repMin === it.slot.repMax ? it.slot.repMin : `${it.slot.repMin}–${it.slot.repMax}`}{it.load != null ? ` · ${formatLoad(ex.load, settings, it.load)}` : ''}</div>
                 {it.onDoNext && <button className="btn accent-outline" style={{ minHeight: 36, fontSize: 13, marginTop: 'auto' }} onClick={it.onDoNext}>Do next</button>}
               </div>
             </div>
