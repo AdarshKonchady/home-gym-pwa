@@ -1,54 +1,98 @@
-import type { LoadKind, Settings } from './types'
+import type { Exercise, GearId, LoadKind, Settings } from './types'
 
 const PB_STAGE1 = [5, 7.5, 10, 15, 17.5, 20, 25, 27.5, 30, 35, 37.5, 40, 45, 47.5, 50]
 const PB_STAGE2 = [55, 57.5, 60, 65, 67.5, 70]
 const PB_STAGE3 = [75, 77.5, 80, 85, 87.5, 90]
 
+export const LB = 0.45359237
+/** Used for charts, warm-ups and bar-vs-dumbbell checks until a bar is weighed. */
+export const BAR_GUESS_KG = 7
+export const EZ_GUESS_KG = 6
+/** A next weight more than this much heavier is too big a jump for small lifts: reps build first. */
+export const JUMP_LIMIT = 0.1
+
+const r2 = (x: number) => Math.round(x * 100) / 100
+
 /** Every real PowerBlock Elite EXP setting (lb per hand) for the stages owned. */
-export function powerblockSettings(stage: 1 | 2 | 3): number[] {
-  return [...PB_STAGE1, ...(stage >= 2 ? PB_STAGE2 : []), ...(stage >= 3 ? PB_STAGE3 : [])]
+export function powerblockSettings(stage: 1 | 2 | 3, hidden: number[] = []): number[] {
+  const all = [...PB_STAGE1, ...(stage >= 2 ? PB_STAGE2 : []), ...(stage >= 3 ? PB_STAGE3 : [])]
+  const shown = all.filter((v) => !hidden.includes(v))
+  return shown.length ? shown : all.slice(0, 1)
 }
 
-function plateList(plates: Record<string, number>): number[] {
-  const out: number[] = []
-  for (const [size, count] of Object.entries(plates)) {
-    for (let i = 0; i < count; i++) out.push(Number(size))
-  }
-  return out.sort((a, b) => b - a)
+/** Every setting for the stage, hidden ones included (for the Gear chips). */
+export function allPowerblockSettings(stage: 1 | 2 | 3): number[] {
+  return powerblockSettings(stage)
+}
+
+/** Jumps bigger than 2.5 lb between the settings in use, e.g. "10→15". */
+export function powerblockGaps(stage: 1 | 2 | 3, hidden: number[] = []): string[] {
+  const s = powerblockSettings(stage, hidden)
+  const out: string[] = []
+  for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > 2.5) out.push(`${s[i - 1]}→${s[i]}`)
+  return out
+}
+
+/** Plate key ("2.5" kg or "5lb") -> kg. */
+export function plateKg(key: string): number {
+  return key.endsWith('lb') ? r2(Number(key.slice(0, -2)) * LB) : Number(key)
+}
+
+export function plateLabel(key: string): string {
+  return key.endsWith('lb') ? `${key.slice(0, -2)} lb` : `${key} kg`
+}
+
+/** Plate keys sorted heaviest first. */
+export function plateKeys(plates: Record<string, number>): string[] {
+  return Object.keys(plates).sort((a, b) => plateKg(b) - plateKg(a))
 }
 
 function subsetSums(list: number[]): number[] {
   let sums = new Set<number>([0])
   for (const p of list) {
     const next = new Set(sums)
-    for (const s of sums) next.add(Math.round((s + p) * 100) / 100)
+    for (const s of sums) next.add(r2(s + p))
     sums = next
   }
   return [...sums].sort((a, b) => a - b)
 }
 
+/** One entry per matching pair of plates, as the kg of one plate. */
+function pairs(plates: Record<string, number>): number[] {
+  const out: number[] = []
+  for (const [key, count] of Object.entries(plates)) for (let i = 0; i < Math.floor(count / 2); i++) out.push(plateKg(key))
+  return out
+}
+
 /** Added plate loads (kg) that can be put on a bar evenly: plates go on in matching pairs. */
 export function barLoads(plates: Record<string, number>): number[] {
-  const pairs: number[] = []
-  for (const [size, count] of Object.entries(plates)) {
-    for (let i = 0; i < Math.floor(count / 2); i++) pairs.push(Number(size) * 2)
-  }
-  return subsetSums(pairs)
+  return subsetSums(pairs(plates).map((p) => r2(p * 2)))
 }
 
 /** Loads (kg) for the bench leg attachment, which takes plates on one horn. */
 export function legLoads(plates: Record<string, number>): number[] {
-  return subsetSums(plateList(plates))
+  const all: number[] = []
+  for (const [key, count] of Object.entries(plates)) for (let i = 0; i < count; i++) all.push(plateKg(key))
+  return subsetSums(all)
+}
+
+/**
+ * Per-handle loads (kg) for spin-lock handles. With a pair, both handles get the same plates,
+ * so plates are shared out in matching pairs; a single handle can take any combination.
+ */
+export function handleLoads(plates: Record<string, number>, handles: number): number[] {
+  return handles >= 2 ? subsetSums(pairs(plates)) : legLoads(plates)
 }
 
 export function loadSteps(kind: LoadKind, s: Settings): number[] {
   switch (kind) {
-    case 'powerblock': return powerblockSettings(s.pbStage)
+    case 'powerblock': return powerblockSettings(s.pbStage, s.pbHidden)
     case 'bar':
     case 'ezbar': return barLoads(s.plates)
-    case 'leg':
-    case 'handle': return legLoads(s.plates)
+    case 'leg': return legLoads(s.plates)
+    case 'handle': return handleLoads(s.plates, s.handles)
     case 'bodyweight': return [0]
+    case 'bodyweight-plus': return [0, ...powerblockSettings(s.pbStage, s.pbHidden)]
   }
 }
 
@@ -76,42 +120,139 @@ export function maxLoad(kind: LoadKind, s: Settings): number {
   return steps[steps.length - 1]
 }
 
-/** Plates per side for a bar load, e.g. "5 kg + 2.5 kg per side". */
+export const barWeight = (kind: LoadKind, s: Settings): number =>
+  kind === 'bar' ? s.barKg ?? BAR_GUESS_KG : kind === 'ezbar' ? s.ezKg ?? EZ_GUESS_KG : 0
+
+/** The whole weight moved in the lift's own unit: bars include the bar (guessed until weighed). */
+export function effectiveLoad(kind: LoadKind, s: Settings, load: number): number {
+  return r2(load + barWeight(kind, s))
+}
+
+/** Weight moved in kg (both hands for dumbbells), for comparing a dumbbell lift with a barbell one. */
+export function totalKg(kind: LoadKind, s: Settings, load: number): number {
+  if (kind === 'powerblock') return r2(load * 2 * LB)
+  if (kind === 'bodyweight-plus') return r2(load * LB)
+  if (kind === 'handle') return r2(load * Math.max(1, Math.min(2, s.handles)))
+  return effectiveLoad(kind, s, load)
+}
+
+/** How much heavier the next setting is, as a fraction of the whole weight moved (0 at the cap). */
+export function nextJump(kind: LoadKind, s: Settings, load: number): number {
+  const up = stepUp(kind, s, load)
+  if (up <= load) return 0
+  const base = effectiveLoad(kind, s, load)
+  return base > 0 ? (up - load) / base : Infinity
+}
+
+const fmt = (n: number) => String(Math.round(n * 10) / 10)
+
+/** Plates per side for a bar load, e.g. "5 + 2.5 kg per side". */
 export function platesPerSide(plates: Record<string, number>, addedKg: number): string {
   if (addedKg <= 0) return 'empty bar'
-  const sizes = Object.keys(plates).map(Number).sort((a, b) => b - a)
-  let left = addedKg / 2
+  return `${plateSet(plates, addedKg / 2, 2)} per side`
+}
+
+/** Greedy plate pick for `kg` using plates in groups of `group` (2 = matched pairs). */
+function plateSet(plates: Record<string, number>, kg: number, group: number): string {
+  let left = kg
   const used: string[] = []
-  for (const size of sizes) {
-    let n = Math.floor(plates[String(size)] / 2)
-    while (n > 0 && left >= size - 1e-9) {
-      used.push(`${size}`)
-      left -= size
+  for (const key of plateKeys(plates)) {
+    let n = Math.floor((plates[key] ?? 0) / group)
+    const w = plateKg(key)
+    while (n > 0 && left >= w - 0.01) {
+      used.push(plateLabel(key))
+      left -= w
       n--
     }
   }
-  return `${used.join(' + ')} kg per side`
+  const allKg = used.every((u) => u.endsWith(' kg'))
+  return allKg ? `${used.map((u) => u.replace(' kg', '')).join(' + ')} kg` : used.join(' + ')
 }
 
 export function formatLoad(kind: LoadKind, s: Settings, load: number): string {
   switch (kind) {
     case 'powerblock': return `${load} lb`
-    case 'bar': return s.barKg != null ? `${s.barKg + load} kg` : load > 0 ? `Bar + ${load} kg` : 'Bar'
-    case 'ezbar': return s.ezKg != null ? `${s.ezKg + load} kg` : load > 0 ? `Bar + ${load} kg` : 'Bar'
-    case 'leg': return `${load} kg`
-    case 'handle': return load > 0 ? `${load} kg on one end` : 'Empty handle'
-    case 'bodyweight': return load > 0 ? `Bodyweight + ${load}` : 'Bodyweight'
+    case 'bar': return s.barKg != null ? `${fmt(s.barKg + load)} kg` : load > 0 ? `Bar + ${fmt(load)} kg` : 'Bar'
+    case 'ezbar': return s.ezKg != null ? `${fmt(s.ezKg + load)} kg` : load > 0 ? `Bar + ${fmt(load)} kg` : 'Bar'
+    case 'leg': return `${fmt(load)} kg`
+    case 'handle':
+      if (load <= 0) return s.handles >= 2 ? 'Empty handles' : 'Empty handle'
+      return s.handles >= 2 ? `${fmt(load)} kg each` : `${fmt(load)} kg on one end`
+    case 'bodyweight': return 'Bodyweight'
+    case 'bodyweight-plus': return load > 0 ? `Bodyweight + ${load} lb` : 'Bodyweight'
   }
 }
 
-/** What to set up before the set: PowerBlock pin note or plates. */
-export function setupHint(kind: LoadKind, s: Settings, load: number): string {
+/** What to set up before the set: PowerBlock setting or plates. */
+export function setupHint(kind: LoadKind, s: Settings, load: number, ex?: Pick<Exercise, 'pattern'>): string {
   switch (kind) {
     case 'powerblock': return `Set PowerBlocks to ${load} lb`
     case 'bar':
     case 'ezbar': return platesPerSide(s.plates, load)
-    case 'leg': return load > 0 ? `${load} kg on the leg attachment` : 'No plates'
-    case 'handle': return load > 0 ? `${load} kg on one end of the dumbbell handle, other end empty` : 'Empty dumbbell handle'
-    case 'bodyweight': return 'no equipment to set up'
+    case 'leg': return load > 0 ? `${plateSet(s.plates, load, 1)} on the leg attachment` : 'No plates'
+    case 'handle':
+      if (load <= 0) return s.handles >= 2 ? 'Empty handles' : 'Empty dumbbell handle'
+      return s.handles >= 2 ? `${plateSet(s.plates, load, 2)} on one end of each handle` : `${plateSet(s.plates, load, 1)} on one end of the handle, other end empty`
+    case 'bodyweight': return 'No equipment to set up'
+    case 'bodyweight-plus':
+      if (load <= 0) return 'Bodyweight only'
+      return ex?.pattern === 'push' ? `Wear a backpack with about ${load} lb in it` : `Hold one PowerBlock at ${load} lb between your feet, or wear a backpack`
   }
+}
+
+/** A smaller-plate tip when a bar's next step is a big jump and the user owns nothing smaller. */
+export function smallPlateTip(kind: LoadKind, s: Settings, load: number): string | null {
+  if (kind !== 'bar' && kind !== 'ezbar') return null
+  const jump = nextJump(kind, s, load)
+  if (jump <= JUMP_LIMIT || !Number.isFinite(jump)) return null
+  if (pairs(s.plates).some((p) => p <= 1.25)) return null
+  return 'Tip: a pair of 1.25 kg plates would make this jump smaller.'
+}
+
+export const BUILT_IN_GEAR: { id: GearId; name: string; detail: string }[] = [
+  { id: 'bench', name: 'Adjustable bench', detail: 'Presses, rows, split squats, step-ups' },
+  { id: 'leg', name: 'Bench leg attachment', detail: 'Leg curl and leg extension' },
+  { id: 'tower', name: 'Power tower', detail: 'Pull-ups, chin-ups, dips, knee raises' },
+  { id: 'stands', name: 'Squat stands', detail: 'Barbell back squat' },
+]
+
+export const GEAR_NAMES: Record<string, string> = {
+  bench: 'adjustable bench', leg: 'leg attachment', tower: 'power tower', stands: 'squat stands',
+  bar: 'straight bar', ez: 'EZ bar', handles: 'spin-lock handles',
+}
+
+/** Owned unless switched off. Handles count as owned only when at least one is listed. */
+export function hasGear(s: Settings, id: GearId): boolean {
+  if (id === 'handles') return s.handles > 0
+  if (id.startsWith('custom-')) return s.customGear.some((g) => g.id === id) && s.gear[id] !== false
+  return s.gear[id] !== false
+}
+
+/** Equipment the move needs that the user doesn't have. */
+export function missingGear(ex: Exercise, s: Settings): GearId[] {
+  const need = new Set<GearId>(ex.requires ?? [])
+  if (ex.load === 'bar') need.add('bar')
+  if (ex.load === 'ezbar') need.add('ez')
+  if (ex.load === 'handle') need.add('handles')
+  if (ex.load === 'leg') need.add('leg')
+  return [...need].filter((g) => !hasGear(s, g))
+}
+
+export const canDo = (ex: Exercise, s: Settings) => missingGear(ex, s).length === 0
+
+export function gearName(id: GearId, s: Settings): string {
+  return GEAR_NAMES[id] ?? s.customGear.find((g) => g.id === id)?.name ?? id
+}
+
+/**
+ * Whether `to` is a fair swap for `from` with this gear. A barbell move is only offered when
+ * bar plus plates can match the dumbbell weight being used (`fromLoad`).
+ */
+export function swapFits(from: Exercise, to: Exercise, s: Settings, fromLoad: number): boolean {
+  if (!canDo(to, s)) return false
+  if ((to.load === 'bar' || to.load === 'ezbar') && from.load !== to.load) {
+    const need = totalKg(from.load, s, fromLoad)
+    return effectiveLoad(to.load, s, maxLoad(to.load, s)) >= need
+  }
+  return true
 }

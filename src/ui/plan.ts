@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
-import { CARE_SWAPS, day, DAYS, isCareDay, WEEK } from '../domain/program'
+import { applyCare, day, DAYS, isCareDay, plannedDay, scheduleWeek } from '../domain/program'
 import { applyCycle, cycleInfo, mondayOf } from '../domain/cycle'
 import { fitSession } from '../domain/timefit'
-import type { CycleInfo, DayTemplate, SessionPlan, Slot } from '../domain/types'
+import type { CycleInfo, SessionPlan, Settings, Slot } from '../domain/types'
+
+export { applyCare }
 
 const dateKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 
@@ -28,22 +30,23 @@ const nextInRotation = (id?: string) => (id ? DAYS[(DAYS.findIndex((d) => d.id =
  * Today's workout: a manual pick wins; then the calendar day if it is a training day not yet done;
  * otherwise the next day in the Upper A → Lower A → Upper B → Lower B rotation.
  */
-export function useToday(): TodayInfo | undefined {
+export function useToday(settings: Pick<Settings, 'trainDays' | 'foosballDays'>): TodayInfo | undefined {
+  const key = `${settings.trainDays.join()}|${settings.foosballDays.join()}`
   return useLiveQuery(async () => {
     const last = await db.sessions.orderBy('startedAt').reverse().filter((x) => !!x.endedAt && !isCareDay(x.dayId)).first()
     const doneToday = !!last && dateKey(new Date(last.startedAt)) === dateKey()
     const o = read(`day:${dateKey()}`)
     if (o && !doneToday) return { dayId: o, scheduled: true, override: true, doneToday }
-    const cal = WEEK[new Date().getDay()]
+    const cal = scheduleWeek(settings.trainDays, settings.foosballDays)[new Date().getDay()]
     if (cal && !doneToday) return { dayId: cal, scheduled: true, override: false, doneToday }
     return { dayId: nextInRotation(last?.dayId), scheduled: false, override: false, doneToday, doneDayId: doneToday ? last?.dayId : undefined }
-  }, [])
+  }, [key])
 }
 
 /** Synchronous best guess for screens that only need the day id. */
-export function todaysDay(): { dayId: string; override: boolean } {
+export function todaysDay(settings: Pick<Settings, 'trainDays' | 'foosballDays'>): { dayId: string; override: boolean } {
   const o = read(`day:${dateKey()}`)
-  return { dayId: o ?? WEEK[new Date().getDay()] ?? DAYS[0].id, override: !!o }
+  return { dayId: o ?? scheduleWeek(settings.trainDays, settings.foosballDays)[new Date().getDay()] ?? DAYS[0].id, override: !!o }
 }
 export function setTodaysDay(id: string | null) { write(`day:${dateKey()}`, id) }
 
@@ -70,21 +73,11 @@ export async function setDeloadThisWeek(on: boolean) {
   else await db.kv.delete('deloadWeek')
 }
 
-/** Swap lifts that aggravate the triceps for gentler ones while triceps care is on. */
-export function applyCare(t: DayTemplate): DayTemplate {
-  const present = new Set(t.slots.map((s) => s.exerciseId))
-  const swap = (s: Slot): Slot => {
-    const to = CARE_SWAPS[s.exerciseId]
-    return to && !present.has(to) ? { ...s, exerciseId: to } : s
-  }
-  return { ...t, slots: t.slots.filter((s) => !(CARE_SWAPS[s.exerciseId] && present.has(CARE_SWAPS[s.exerciseId]))).map(swap), extras: t.extras.map(swap).filter((s) => !CARE_SWAPS[s.exerciseId]) }
-}
-
-export function usePlan(dayId: string, minutes: number, care = false): SessionPlan {
+export function usePlan(dayId: string, minutes: number, settings: Settings): SessionPlan {
   const carried = useCarried(dayId)
   const ctx = useCycle()
   const cycle = ctx?.cycle ?? cycleInfo(null, Date.now())
-  const base = care ? applyCare(day(dayId)) : day(dayId)
+  const base = plannedDay(dayId, settings)
   const t = applyCycle(base, cycle, new Set(ctx?.stalled ?? []))
   return { ...fitSession(t, minutes, cycle.deload ? [] : carried), cycle }
 }
@@ -94,8 +87,8 @@ export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Long
 export interface FitRow { slot: Slot; tag: FitTag; moved: boolean }
 
 /** Compare a fitted plan with the full template for the picker's change list. */
-export function describeFit(plan: SessionPlan): FitRow[] {
-  const t = day(plan.dayId)
+export function describeFit(plan: SessionPlan, settings: Settings): FitRow[] {
+  const t = plannedDay(plan.dayId, settings)
   const rows: FitRow[] = []
   const inPlan = (id: string) => plan.blocks.find((b) => b.items.some((s) => s.exerciseId === id))
   for (const orig of t.slots) {

@@ -12,10 +12,10 @@ const tagClass: Record<string, string> = { Kept: '', Trimmed: 'trimmed', Superse
 
 export function TimePicker({ settings }: { settings: Settings }) {
   const onClose = () => goBack('/')
-  const dayId = useToday()?.dayId ?? todaysDay().dayId
+  const dayId = useToday(settings)?.dayId ?? todaysDay(settings).dayId
   const [min, setMin] = useState(() => todaysMinutes(settings.defaultMinutes))
-  const plan = usePlan(dayId, min, settings.care)
-  const rows = describeFit(plan)
+  const plan = usePlan(dayId, min, settings)
+  const rows = describeFit(plan, settings)
   const clamp = (m: number) => setMin(Math.max(20, Math.min(120, m)))
   const used = Math.round(plan.estimatedSec / 60)
 

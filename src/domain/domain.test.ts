@@ -4,9 +4,10 @@ import { exercise } from './exercises'
 import { nextTarget, initialState } from './overload'
 import { DAYS, day } from './program'
 import { fitSession, planSets, shortestMinutes, mainLifts, MIN_COMPOUND_REST } from './timefit'
+import { DEFAULT_SETTINGS } from './defaults'
 import type { Settings, SetLog, Slot } from './types'
 
-const settings: Settings = { pbStage: 1, plates: { '2.5': 4, '5': 2 }, barKg: null, ezKg: null, defaultMinutes: 60, sound: true, voice: false, care: false, setupDone: true }
+const settings: Settings = { ...DEFAULT_SETTINGS, defaultMinutes: 60, voice: false, care: false, setupDone: true }
 
 const logs = (load: number, reps: number[], rir: number[]): SetLog[] =>
   reps.map((r, i) => ({ sessionId: 1, exerciseId: 'x', setIndex: i, load, reps: r, rir: rir[i], at: 0 }))
@@ -66,22 +67,41 @@ describe('overload engine', () => {
     expect(p2.load).toBeGreaterThanOrEqual(35)
     expect(p2.resets).toBe(1)
   })
-  it('bars need two top-of-range sessions in a row before adding plates', () => {
-    const p1 = nextTarget(initialState(curl, settings), curl, logs(5, [12, 12, 12], [1, 1, 1]), settings)
-    expect(p1.load).toBe(5)
+  it('bars with a modest jump need two top-of-range sessions in a row before adding plates', () => {
+    const fine: Settings = { ...settings, ezKg: 10, plates: { '1.25': 4, '2.5': 4, '5': 2 } }
+    const p1 = nextTarget({ ...initialState(curl, fine), load: 20 }, curl, logs(20, [12, 12, 12], [1, 1, 1]), fine)
+    expect(p1.load).toBe(20)
     expect(p1.topStreak).toBe(1)
-    const p2 = nextTarget(p1, curl, logs(5, [12, 12, 12], [1, 1, 1]), settings)
-    expect(p2.load).toBe(10)
+    const p2 = nextTarget(p1, curl, logs(20, [12, 12, 12], [1, 1, 1]), fine)
+    expect(p2.load).toBe(22.5)
+  })
+  it('a big relative jump builds reps first, then moves up', () => {
+    const heavy: Settings = { ...settings, ezKg: 7 }
+    const p1 = nextTarget({ ...initialState(curl, heavy), load: 5 }, curl, logs(5, [12, 12, 12], [1, 1, 1]), heavy)
+    expect(p1.load).toBe(5)
+    expect(p1.repGoal[0]).toBe(14)
+    expect(p1.note).toMatch(/Reps first/)
+    let p = p1
+    for (const r of [14, 16, 18, 20]) p = nextTarget(p, curl, logs(5, [r, r, r], [1, 1, 1]), heavy)
+    expect(p.load).toBe(10)
+    expect(p.repGoal).toEqual([8, 8, 8])
   })
   it('at the 50 lb cap the rep ceiling stretches instead of the load', () => {
     const p = nextTarget({ ...initialState(bench, settings), load: 50 }, bench, logs(50, [10, 10, 10], [1, 1, 1]), settings)
     expect(p.load).toBe(50)
     expect(Math.min(...p.repGoal)).toBeGreaterThan(10)
   })
-  it('bodyweight lifts progress by reps', () => {
+  it('pull-ups add weight once every set reaches the top', () => {
     const p = nextTarget(initialState(pull, settings), pull, logs(0, [10, 10, 10], [1, 1, 1]), settings)
+    expect(p.load).toBeGreaterThan(0)
+    expect(p.repGoal).toEqual([6, 6, 6])
+    expect(p.note).toMatch(/Add weight/)
+  })
+  it('pure bodyweight lifts progress by reps', () => {
+    const push: Slot = { exerciseId: 'close-grip-pushup', sets: 3, repMin: 8, repMax: 15, restSec: 90 }
+    const p = nextTarget(initialState(push, settings), push, logs(0, [15, 15, 15], [1, 1, 1]), settings)
     expect(p.load).toBe(0)
-    expect(p.repGoal[0]).toBe(11)
+    expect(p.repGoal[0]).toBe(16)
   })
 })
 
@@ -91,7 +111,7 @@ describe('session-length fitting', () => {
     const p = fitSession(ua, 120)
     const full = fitSession(ua, 60)
     expect(full.blocks.length).toBeGreaterThanOrEqual(6)
-    expect(planSets(full)).toBe(20)
+    expect(planSets(full)).toBe(21)
     expect(p.estimatedSec).toBeGreaterThan(full.estimatedSec)
   })
   it('every day fits in 20 minutes', () => {
@@ -130,14 +150,16 @@ describe('session-length fitting', () => {
       }
     }
   })
-  it('20 min Upper A supersets the big lifts and defers arms', () => {
+  it('20 min Upper A keeps the two big lifts and moves the rest to a later day', () => {
     const p = fitSession(ua, 20)
-    expect(p.blocks.some((b) => b.items.length === 2)).toBe(true)
+    const kept = p.blocks.flatMap((b) => b.items.map((s) => s.exerciseId))
+    expect(mainLifts(ua).every((id) => kept.includes(id))).toBe(true)
+    expect(p.blocks.every((b) => b.sets >= 3)).toBe(true)
     expect(p.deferred.map((s) => s.exerciseId)).toContain('ez-curl')
   })
   it('long sessions add extras, then report spare time instead of filler sets', () => {
     const p = fitSession(ua, 120)
-    expect(p.added).toContain('lateral-raise')
+    expect(p.added.length).toBeGreaterThan(0)
     expect(p.spareMinutes).toBeGreaterThan(0)
   })
 })

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { calibrate } from '../domain/calibrate'
-import { formatLoad, setupHint, snapLoad, stepDown, stepUp } from '../domain/equipment'
-import { exercise } from '../domain/exercises'
+import { effectiveLoad, formatLoad, setupHint, snapLoad, stepDown, stepUp, swapFits } from '../domain/equipment'
+import { exercise, hasExercise } from '../domain/exercises'
 import { day, isCareDay } from '../domain/program'
 import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
@@ -14,8 +14,8 @@ import { MovesGrid, type MoveItem } from './MovesGrid'
 
 const saved = new Set<number>()
 
-const TEMPO = [3, 1, 1] // lower, pause, lift (s)
-const REP_SEC = TEMPO.reduce((a, b) => a + b, 0)
+const SLOW = [3, 1, 1] // lower, pause, lift (s)
+const FAST = [1, 0, 1] // fast reps for rollover speed
 
 type WorkStep = Extract<Step, { kind: 'work' }>
 type WarmStep = Extract<Step, { kind: 'warmup' }>
@@ -23,6 +23,15 @@ type WarmStep = Extract<Step, { kind: 'warmup' }>
 function nextWork(a: ActiveSession, from: number): WorkStep | WarmStep | null {
   for (let i = from; i < a.steps.length; i++) { const s = a.steps[i]; if (s.kind !== 'rest') return s }
   return null
+}
+
+/** Plain words for a warm-up's share of the working weight, from the weight actually set up. */
+export function shareWords(r: number): string {
+  if (r < 0.42) return 'a third'
+  if (r < 0.58) return 'half'
+  if (r < 0.71) return 'two-thirds'
+  if (r < 0.88) return 'three-quarters'
+  return 'the same'
 }
 
 const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => {
@@ -155,11 +164,13 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const now = useNow(200)
   const load = a.loads[ex.id]
   const elapsed = (now - started) / 1000
+  const TEMPO = ex.fast ? FAST : SLOW
+  const REP_SEC = TEMPO.reduce((x, y) => x + y, 0)
   const expected = hold ? goal : goal * REP_SEC
   const inRep = elapsed % REP_SEC
   const cue = hold
     ? (elapsed < goal ? `Hold… ${Math.ceil(goal - elapsed)}` : 'Release')
-    : inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
+    : ex.fast ? (inRep < TEMPO[0] ? 'Lower' : 'Snap') : inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
   const lastCue = useRef('')
   const repNow = Math.floor(elapsed / REP_SEC) + 1
   const lastRep = useRef(0)
@@ -173,7 +184,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     const phase = cue.split('…')[0]
     if (hold) {
       if (phase === 'Release' && lastCue.current !== 'Release') { if (settings.sound) beep(1046, 300, 0.3); buzz(200); say('Release') }
-    } else if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' ? 990 : 660, 70, 0.15)
+    } else if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' || phase === 'Snap' ? 990 : 660, 70, 0.15)
     lastCue.current = phase
   }, [cue, settings.sound, elapsed, expected, hold])
   useEffect(() => {
@@ -198,15 +209,17 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     if (moreSets && !deload && (a.calibrating ?? []).includes(ex.id)) {
       const c = calibrate(load, step.slot, reps, rir, settings)
       if (c.load !== load) next = { ...next, loads: { ...next.loads, [ex.id]: c.load }, notice: `${c.note}: ${formatLoad(ex.load, settings, c.load)}` }
+      else if (c.note) next = { ...next, notice: c.note }
     }
     onDone(next)
   }
+  const swaps = ex.swaps.filter((id) => hasExercise(id) && swapFits(ex, exercise(id), settings, load ?? ex.startLoad))
   const swap = (toId: string) => {
     const to = exercise(toId)
     const replace = (s: Slot): Slot => (s.exerciseId === ex.id ? { ...s, exerciseId: toId } : s)
     const steps = a.steps.map((s, i) => (i >= a.idx && s.kind === 'work' && s.slot.exerciseId === ex.id ? { ...s, slot: replace(s.slot) } : s))
     const blocks = a.plan.blocks.map((b) => ({ ...b, items: b.items.map(replace) }))
-    setActive({ ...a, steps, plan: { ...a.plan, blocks }, loads: { ...a.loads, [toId]: Math.min(to.startLoad, a.loads[ex.id] ?? to.startLoad) }, goals: { ...a.goals, [toId]: a.goals[ex.id] ?? [] } })
+    setActive({ ...a, steps, plan: { ...a.plan, blocks }, loads: { ...a.loads, [toId]: to.load === ex.load ? Math.min(to.startLoad, a.loads[ex.id] ?? to.startLoad) : snapLoad(to.load, settings, to.startLoad) }, goals: { ...a.goals, [toId]: a.goals[ex.id] ?? [] } })
     setSwapOpen(false)
   }
 
@@ -224,12 +237,12 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
           <div className="small muted" style={{ marginTop: 2 }}>{ex.cues.slice(0, 2).join(' · ')}</div>
         </div>
-        {ex.swaps.length > 0 && <button className="btn icon" onClick={() => setSwapOpen((x) => !x)} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
+        {swaps.length > 0 && <button className="btn icon" onClick={() => setSwapOpen((x) => !x)} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
       </div>
       {swapOpen && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="small muted">Swap for the rest of today (same muscles):</div>
-          {ex.swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
+          {swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
         </div>
       )}
 
@@ -254,18 +267,19 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div className="small muted">{hold ? `Hold ${goal} s at about 70% effort` : `Tempo 3-1-1 · rep ${Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}`}</div>
+          <div className="small muted">{hold ? `Hold ${goal} s at about 70% effort` : `${ex.fast ? 'Fast and light' : 'Tempo 3-1-1'} · rep ${Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}`}</div>
           <div className="big-num" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 2 }}>{elapsed < expected + 1 ? cue : 'Finish set'}</div>
         </div>
       </div>
 
       {!hold && <div className="between">
         <div className="stepper" style={{ flex: 1 }}>
-          <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight'}>−</button>
+          <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
           <div className="val" style={{ fontSize: 16 }}>{formatLoad(ex.load, settings, load)}</div>
-          <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight'}>+</button>
+          <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight' || stepUp(ex.load, settings, load) <= load}>+</button>
         </div>
       </div>}
+      {ex.load === 'bodyweight-plus' && load > 0 && <div className="card tight small" style={{ color: 'var(--info)' }}>{setupHint(ex.load, settings, load, ex)}.</div>}
 
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
@@ -324,6 +338,8 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
   const ex = exercise(step.slot.exerciseId)
   const load = warmLoad(a, step, settings)
   const label = formatLoad(ex.load, settings, load)
+  const work = a.loads[ex.id] ?? ex.startLoad
+  const share = effectiveLoad(ex.load, settings, load) / (effectiveLoad(ex.load, settings, work) || 1)
   useEffect(() => {
     say(`Warm up. ${numberWord(step.reps)} easy reps at ${spokenLoad(label)}.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,11 +356,11 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
       </div>
       <div className="card between">
         <div>
-          <div className="small muted">{Math.round(step.pct * 100)}% of today's weight</div>
+          <div className="small muted">Warm-up · about {shareWords(share)} of today's {formatLoad(ex.load, settings, work)}</div>
           <div className="big-num" style={{ fontSize: 30, marginTop: 4 }}>{label} × {step.reps}</div>
         </div>
       </div>
-      <div className="card small muted">{setupHint(ex.load, settings, load)}</div>
+      <div className="card small muted">{setupHint(ex.load, settings, load, ex)}</div>
       <ActionBar label="Warm-up done" icon={<IconCheck />} onClick={onDone} />
     </>
   )
@@ -411,7 +427,7 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
             <div className="thumb"><Demo demo={nex.demo} still={0.35} label="" crop /></div>
             <div style={{ flex: 1 }}>
               <div className="name">{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1}`} · {nex.name}</div>
-              <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad)}</div>
+              <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad, nex)}</div>
               <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>
             </div>
           </div>
@@ -445,7 +461,7 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
   const [endedAt] = useState(() => Date.now())
   const mins = Math.round((endedAt - a.startedAt) / 60000)
   const byEx = [...new Set(a.logs.map((l) => l.exerciseId))]
-  const painNote = pain == null ? '' : pain <= 3 ? 'Good — weights progress as normal.' : pain <= 5 ? 'Sore — weights stay the same next time.' : 'Painful — next time is one step lighter. If this keeps happening, get it checked by a physio.'
+  const painNote = pain == null ? '' : pain <= 3 ? 'Good — weights progress as normal.' : pain <= 5 ? 'Sore — weights stay the same next time.' : 'Painful — next time is one step lighter. If pain stays at 6 or more, get the elbow checked by a physio.'
   return (
     <main className="screen">
       <div className="eyebrow">{care ? `${day(a.plan.dayId).name} complete` : 'Workout complete'}</div>
@@ -466,6 +482,7 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
             ))}
           </div>
           {painNote && <div className="small" style={{ color: pain! <= 3 ? 'var(--accent)' : 'var(--rest)' }}>{painNote}</div>}
+          {a.plan.dayId === 'care-triceps' && <div className="small muted">Tomorrow morning, Today asks how the elbow feels. Soreness that shows up overnight counts too.</div>}
         </div>
       )}
       <div className="scroll">
