@@ -31,7 +31,7 @@ function tower(fl: number): ReactNode[] {
   return [line([140, 26], [140, fl], 9, C.steel), line([140, 30], [262, 30], 8, C.steel), line([262, 30], [262, 40], 6, C.steel), line([110, fl], [190, fl], 7, C.steel)]
 }
 
-const POSES: Record<DemoKey, (u: number) => Frame> = {
+export const POSES: Record<DemoKey, (u: number) => Frame> = {
   'bench-flat': (u) => {
     const t = lowerFirst(u)
     const sh: Pt = [220, 184], hip: Pt = [290, 184]
@@ -64,17 +64,23 @@ const POSES: Record<DemoKey, (u: number) => Frame> = {
     }
   },
   pushup: (u) => {
+    // rigid plank pivoting at the feet; hands fixed on the push-up handles
     const t = lowerFirst(u)
-    const ankle: Pt = [150, 262], toe: Pt = [134, 268]
-    const hand: Pt = [292, 238]
-    const sh = lerp2([292, 166], [286, 222], t)
-    const dir = Math.atan2(sh[1] - ankle[1], sh[0] - ankle[0])
-    const at = (d: number): Pt => [ankle[0] + Math.cos(dir) * d, ankle[1] + Math.sin(dir) * d]
-    const knee = at(SHIN), hip = at(SHIN + THIGH)
-    const elbow = ik(sh, hand, UARM, FARM, upper)
+    const ankle: Pt = [158, 262], toe: Pt = [146, 270]
+    const hand: Pt = [298, 244]
+    const L = SHIN + THIGH + TORSO
+    const shY = lerp(168, 228, t)
+    const sh: Pt = [ankle[0] + Math.sqrt(L * L - (ankle[1] - shY) ** 2), shY]
+    const ux = (sh[0] - ankle[0]) / L, uy = (sh[1] - ankle[1]) / L
+    const knee: Pt = [ankle[0] + ux * SHIN, ankle[1] + uy * SHIN]
+    const hip: Pt = [ankle[0] + ux * (SHIN + THIGH), ankle[1] + uy * (SHIN + THIGH)]
+    // elbows travel back toward the hips (about 45° from the body), never forward
+    const elbow = ik(sh, hand, UARM, FARM, backward)
+    const down: Pt = [-uy, ux]
     return {
-      j: { sh, hip, elbow, hand, knee, ankle, toe }, face: [0.25, 0.97], chest: [0, 1], farOffset: [3, -3],
-      back: [floor(268), shadow(220, 269, 200), line([292, 244], [292, 268], 6, C.steel), line([272, 268], [312, 268], 6, C.steel), dot([292, 240], 6, C.eq, C.eqHi)],
+      j: { sh, hip, elbow, hand, knee, ankle, toe }, face: [down[0] * 0.7 + ux * 0.3, down[1] * 0.7 + uy * 0.3], chest: down, farOffset: [3, -3],
+      back: [floor(268), shadow(228, 269, 190), line([298, 250], [298, 268], 6, C.steel), line([278, 268], [318, 268], 6, C.steel)],
+      front: [dot(hand, 6, C.eq, C.eqHi), dot(hand, 5.6, C.skinLine), dot(hand, 4.4, C.skin)],
     }
   },
   pullup: (u) => pullFrame(liftFirst(u), false),
@@ -225,10 +231,11 @@ const POSES: Record<DemoKey, (u: number) => Frame> = {
     const hip = lerp2([244, 176], [222, 180], t)
     const ang = lerp(88, 10, t)
     const sh = P(hip, ang, TORSO)
-    const fKnee = P(hip, lerp(-100, ang + 180, t), THIGH)
-    const fAnkle = P(fKnee, lerp(-110, ang + 180, t), SHIN)
+    // back leg swings up behind in line with the torso (angles kept in 180–360 so it never wraps over the top)
+    const fKnee = P(hip, lerp(260, ang + 180, t), THIGH)
+    const fAnkle = P(fKnee, lerp(250, ang + 180, t), SHIN)
     return {
-      j: { sh, hip, ...hangingArms(sh), ...legsTo(hip, ankle, toe), fKnee, fAnkle, fToe: P(fAnkle, lerp(-30, ang + 270, t), 16) },
+      j: { sh, hip, ...hangingArms(sh), ...legsTo(hip, ankle, toe), fKnee, fAnkle, fToe: P(fAnkle, lerp(330, ang + 270, t), 16) },
       face: faceOf(ang), farOffset: [-3, -2], prop: 'block-v',
       back: [floor(278), shadow(244, 279, 100)],
     }
