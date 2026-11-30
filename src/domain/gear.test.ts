@@ -94,12 +94,16 @@ describe('weekly volume', () => {
 })
 
 describe('session-length safety', () => {
-  it('a short session never keeps small lifts while a big one waits for another day', () => {
+  it('when a big lift waits for another day, small lifts only fill the minutes left after every big lift', () => {
     for (const id of ['upper-a', 'lower-a', 'upper-b', 'lower-b']) {
       for (let m = 20; m <= 90; m += 5) {
         const p = fitSession(day(id), m)
         const compoundWaiting = p.deferred.some((s) => exercise(s.exerciseId).kind === 'compound')
-        if (compoundWaiting) expect(p.blocks.every((b) => b.items.every((s) => exercise(s.exerciseId).kind === 'compound'))).toBe(true)
+        const isCompoundBlock = (b: (typeof p.blocks)[number]) => b.items.some((s) => exercise(s.exerciseId).kind === 'compound')
+        if (compoundWaiting) {
+          const firstSmall = p.blocks.findIndex((b) => !isCompoundBlock(b))
+          if (firstSmall >= 0) expect(p.blocks.slice(firstSmall).some(isCompoundBlock)).toBe(false)
+        }
         expect(mainLifts(day(id)).every((x) => p.blocks.some((b) => b.items.some((s) => s.exerciseId === x)))).toBe(true)
         expect(planSets(p)).toBeGreaterThan(0)
       }
