@@ -144,3 +144,17 @@ main h1:focus { outline: none; }
 .demo-ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--info); flex-shrink: 0; }
 .muscle-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); }
 .muscle-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+
+/* Tempo screen: one big word in the phase's colour (--pc), readable from a bench a couple of metres away */
+.tempo-focus { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--pc, var(--text)) 18%, transparent), transparent 64%); }
+.tempo-word { font-family: var(--head); font-weight: 700; font-size: clamp(56px, 17vw, 84px); line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
+.tempo-word.small-word { font-size: 28px; text-align: left; text-transform: none; letter-spacing: 0; }
+.tempo-fig { width: 100%; max-width: 230px; }
+.phase-bar { position: relative; display: flex; gap: 3px; height: 12px; }
+.phase-bar i { border-radius: 4px; transition: background 0.2s; }
+.phase-bar b { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
+.phase-labels { display: flex; gap: 3px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.tempo-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.tempo-stat { text-align: center; padding: 10px 8px; }
+.tempo-stat .big-num { font-size: 46px; font-variant-numeric: tabular-nums; }
+.tempo-stat .big-num small { font-size: 20px; color: var(--muted); }

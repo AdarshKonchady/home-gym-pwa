@@ -19,12 +19,17 @@ export function drawDemo(ex: DemoEx, u: number, detail = false) {
   return detail && grip ? [...fig, ...gripInset(grip, GRIP_LABEL[grip])] : fig
 }
 
-/** Looping animated figure. `still` renders one frame (for thumbnails). */
-export function Demo({ demo, ex, still, label, crop, detail }: { demo: DemoKey; ex?: DemoEx; still?: number; label: string; crop?: boolean; detail?: boolean }) {
-  const [u, setU] = useState(still ?? 0)
+/**
+ * Looping animated figure. `still` renders one frame (for thumbnails); `at` hands the point in the rep to
+ * an outside clock, so the figure moves with the workout screen's rep count instead of its own loop.
+ */
+export function Demo({ demo, ex, still, at, label, crop, detail }: { demo: DemoKey; ex?: DemoEx; still?: number; at?: number; label: string; crop?: boolean; detail?: boolean }) {
+  const [own, setU] = useState(still ?? 0)
+  const driven = at != null
+  const u = at ?? own
   const loop = ex?.fast ? FAST_LOOP_MS : LOOP_MS
   useEffect(() => {
-    if (still != null) return
+    if (still != null || driven) return
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     const start = performance.now()
@@ -39,7 +44,7 @@ export function Demo({ demo, ex, still, label, crop, detail }: { demo: DemoKey; 
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [still, demo, loop])
+  }, [still, demo, loop, driven])
   const cue = detail && ex ? watchOf(ex).cue : null
   return (
     <>

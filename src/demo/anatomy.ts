@@ -43,7 +43,7 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
 }
 
 const LIFT_FIRST = new Set<DemoKey>(['pullup', 'chinup', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'step-up',
-  'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'kickback', 'leg-raise'])
+  'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'kickback', 'leg-raise', 'lateral-raise'])
 
 export const tempoOf = (d: DemoKey): 'lift' | 'lower' | 'hold' => (d === 'tri-iso' ? 'hold' : LIFT_FIRST.has(d) ? 'lift' : 'lower')
 
