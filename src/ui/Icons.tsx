@@ -13,3 +13,4 @@ export const IconSwap = () => <svg {...base} width={20} height={20}><path d="M7 
 export const IconUp = () => <svg {...base} width={16} height={16} stroke="var(--accent)"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
 export const IconChevron = () => <svg {...base} width={12} height={12} strokeWidth={2.4} stroke="var(--muted)"><path d="M6 9l6 6 6-6" /></svg>
 export const IconSound = ({ on }: { on: boolean }) => <svg {...base} width={20} height={20}><path d="M11 5L6 9H3v6h3l5 4z" />{on ? <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /> : <path d="M16 9l5 6M21 9l-5 6" />}</svg>
+export const IconGrid = ({ size = 20 }: { size?: number }) => <svg {...base} width={size} height={size}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>

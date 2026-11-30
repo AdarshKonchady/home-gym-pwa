@@ -101,3 +101,5 @@ input[type='number'] { width: 90px; min-height: 44px; border-radius: 10px; borde
 label.toggle { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); z-index: 20; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.action-bar { position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(11, 14, 19, 0), var(--bg) 24px); z-index: 5; }

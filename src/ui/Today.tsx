@@ -11,10 +11,11 @@ import type { ProgressState, Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { fmtClock, unlockAudio } from '../lib/device'
 import { startSession, type ActiveSession } from '../session'
-import { IconChevron, IconClock, IconPlay, IconUp } from './Icons'
+import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
+import { MovesGrid } from './MovesGrid'
 import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
 
-export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number }) {
+export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number; restLabel?: string }) {
   const ex = exercise(slot.exerciseId)
   const p = progress ?? initialState(slot, settings)
   const up = p.note?.startsWith('Up to the next weight')
@@ -23,7 +24,7 @@ export function ExerciseRow({ slot, settings, progress, restSec }: { slot: Slot;
       <div className="thumb"><Demo demo={ex.demo} still={0.35} label="" crop /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="name">{ex.name}</div>
-        <div className="sub">{slot.sets} × {slot.repMin}–{slot.repMax}{ex.perSide ? ' each side' : ''} · {fmtClock(restSec)} rest</div>
+        <div className="sub">{slot.sets} × {slot.repMin}–{slot.repMax}{ex.perSide ? ' each side' : ''} · {restLabel ?? `${fmtClock(restSec)} rest`}</div>
       </div>
       <div className="load">
         <div>{formatLoad(ex.load, settings, p.load)}</div>
@@ -70,11 +71,19 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
   const ups = plan.blocks.flatMap((b) => b.items).filter((s) => pmap[s.exerciseId]?.note?.startsWith('Up to the next weight')).length
   const dow = WEEK_LABELS.find(([d]) => d === new Date().getDay())?.[1]
   const [starting, setStarting] = useState(false)
+  const [moves, setMoves] = useState(false)
 
   const start = async () => {
     unlockAudio()
     setStarting(true)
     onStart(await startSession(plan, settings))
+  }
+
+  if (moves) {
+    return (
+      <MovesGrid title={`${t.name} moves`} subtitle={`${plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · tap one to see it larger`} settings={settings} onClose={() => setMoves(false)}
+        items={plan.blocks.flatMap((b) => b.items.map((s) => ({ slot: { ...s, restSec: b.restSec }, load: (pmap[s.exerciseId] ?? initialState(s, settings)).load, superset: b.items.length > 1 })))} />
+    )
   }
 
   return (
@@ -105,12 +114,15 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name).join(', ')} moved to your next {t.group} day.</div>
       )}
 
+      <button className="btn" onClick={() => setMoves(true)}><IconGrid size={18} /> See all moves</button>
+
       <div className="scroll">
         {plan.blocks.map((b, i) =>
           b.items.length > 1 ? (
             <div key={i} className="superset-group">
-              <span className="tag superset" style={{ alignSelf: 'flex-start' }}>Superset · {b.sets} rounds · {fmtClock(b.restSec)} rest after both</span>
-              {b.items.map((s) => <ExerciseRow key={s.exerciseId} slot={s} settings={settings} progress={pmap[s.exerciseId]} restSec={b.restSec} />)}
+              <span className="tag superset" style={{ alignSelf: 'flex-start' }}>Superset · {b.sets} rounds · back-to-back, rest after both</span>
+              {b.items.map((s, j) => <ExerciseRow key={s.exerciseId} slot={s} settings={settings} progress={pmap[s.exerciseId]} restSec={b.restSec}
+                restLabel={j < b.items.length - 1 ? `then ${exercise(b.items[j + 1].exerciseId).name.split(' (')[0]}, no rest` : `then ${fmtClock(b.restSec)} rest`} />)}
             </div>
           ) : (
             <ExerciseRow key={i} slot={b.items[0]} settings={settings} progress={pmap[b.items[0].exerciseId]} restSec={b.restSec} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { calibrate } from '../domain/calibrate'
 import { formatLoad, setupHint, snapLoad, stepDown, stepUp } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
@@ -7,8 +7,9 @@ import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
 import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
-import { abandonSession, finishSession, type ActiveSession, type Step } from '../session'
-import { IconCheck, IconClose, IconSwap } from './Icons'
+import { abandonSession, canReorder, doNext, finishSession, type ActiveSession, type Step } from '../session'
+import { IconCheck, IconClose, IconGrid, IconSwap } from './Icons'
+import { MovesGrid, type MoveItem } from './MovesGrid'
 
 const saved = new Set<number>()
 
@@ -31,6 +32,7 @@ const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => {
 export function Player({ active: a, setActive, settings }: { active: ActiveSession; setActive: (a: ActiveSession | null) => void; settings: Settings }) {
   const [finished, setFinished] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [moves, setMoves] = useState(false)
   useWakeLock(!finished)
   const step = a.steps[a.idx]
 
@@ -42,10 +44,11 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
   }
 
   if (finished) return <Summary a={a} settings={settings} onDone={() => setActive(null)} />
+  if (moves) return <SessionMoves a={a} settings={settings} setActive={setActive} onClose={() => setMoves(false)} />
 
   return (
     <main className="screen" style={{ gap: 10 }}>
-      <Header a={a} onClose={() => setConfirmEnd(true)} />
+      <Header a={a} onClose={() => setConfirmEnd(true)} onMoves={() => setMoves(true)} />
       {step.kind === 'work'
         ? <Work key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} />
         : step.kind === 'warmup'
@@ -67,7 +70,43 @@ export function Player({ active: a, setActive, settings }: { active: ActiveSessi
   )
 }
 
-function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
+/** Taps landing in the first moments of a new screen are ignored, so a double tap can't skip the next step. */
+function useArmed(ms = 700) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => { const id = setTimeout(() => setArmed(true), ms); return () => clearTimeout(id) }, [ms])
+  return armed
+}
+
+/** The one primary action of each workout screen, always in the same spot at the bottom. */
+function ActionBar({ label, onClick, icon, secondary }: { label: string; onClick: () => void; icon?: React.ReactNode; secondary?: React.ReactNode }) {
+  const armed = useArmed()
+  return (
+    <div className="action-bar">
+      {secondary && <div className="row" style={{ justifyContent: 'center', marginBottom: 10 }}>{secondary}</div>}
+      <button className="btn primary" style={{ width: '100%', opacity: armed ? 1 : 0.6, transition: 'opacity .2s' }} onClick={() => armed && onClick()} aria-disabled={!armed}>{icon}{label}</button>
+    </div>
+  )
+}
+
+function SessionMoves({ a, settings, setActive, onClose }: { a: ActiveSession; settings: Settings; setActive: (a: ActiveSession) => void; onClose: () => void }) {
+  const reorder = canReorder(a)
+  const lastWorkIdx = (b: number) => a.steps.reduce((m, s, i) => (s.kind === 'work' && s.block === b ? i : m), -1)
+  const cur = nextWork(a, a.idx)?.block
+  const items: MoveItem[] = a.plan.blocks.flatMap((b, bi) => {
+    const done = lastWorkIdx(bi) < a.idx
+    const status: MoveItem['status'] = done ? 'done' : bi === cur ? 'now' : 'todo'
+    return b.items.map((s) => ({
+      slot: { ...s, restSec: b.restSec }, load: a.loads[s.exerciseId], status, superset: b.items.length > 1,
+      onDoNext: reorder && status === 'todo' ? () => { setActive(doNext(a, bi)); onClose() } : undefined,
+    }))
+  })
+  return (
+    <MovesGrid title="Today's moves" settings={settings} onClose={onClose} items={items}
+      subtitle={reorder ? 'Tap “Do next” to change the order. Main lifts are best done first.' : 'Finish this exercise’s sets to change the order.'} />
+  )
+}
+
+function Header({ a, onClose, onMoves }: { a: ActiveSession; onClose: () => void; onMoves: () => void }) {
   const now = useNow(1000)
   const total = a.plan.blocks.length
   const cur = Math.min(total - 1, nextWork(a, a.idx)?.block ?? total - 1)
@@ -79,7 +118,7 @@ function Header({ a, onClose }: { a: ActiveSession; onClose: () => void }) {
           <div className="small muted">{day(a.plan.dayId).name} · block {cur + 1} of {total}</div>
           <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }}>{fmtClock((now - a.startedAt) / 1000)} elapsed</div>
         </div>
-        <div style={{ width: 44 }} />
+        <button className="btn icon" onClick={onMoves} aria-label="All moves and order"><IconGrid /></button>
       </div>
       <div className="row" style={{ gap: 4 }} aria-hidden="true">
         {a.plan.blocks.map((_, i) => <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= cur ? 'var(--accent)' : 'var(--line)' }} />)}
@@ -217,8 +256,39 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         </div>
       </div>
 
-      <button className="btn primary" style={{ marginTop: 'auto' }} onClick={logSet}><IconCheck /> Set done</button>
+      <ActionBar label="Set done" icon={<IconCheck />} onClick={logSet} />
     </>
+  )
+}
+
+/** The set just logged, with a quick fix for a mis-tap. */
+function LoggedSet({ a, setActive, settings }: { a: ActiveSession; setActive: (a: ActiveSession) => void; settings: Settings }) {
+  const [editing, setEditing] = useState(false)
+  const last = a.logs[a.logs.length - 1]
+  const ex = exercise(last.exerciseId)
+  const patch = (p: Partial<typeof last>) => setActive({ ...a, logs: [...a.logs.slice(0, -1), { ...last, ...p }] })
+  return (
+    <div className="card tight" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="between">
+        <span className="small muted" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Logged · {ex.name.split(' (')[0]}</span>
+        <button className="row" onClick={() => setEditing((x) => !x)} aria-expanded={editing} style={{ background: 'none', border: 0, padding: 0, minHeight: 32, gap: 6 }}>
+          <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{formatLoad(ex.load, settings, last.load)} × {last.reps} · {last.rir === 3 ? '3+' : last.rir} left</span>
+          <span className="small" style={{ color: 'var(--accent)' }}>{editing ? 'Done' : 'Edit'}</span>
+        </button>
+      </div>
+      {editing && (
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <div className="stepper" style={{ flex: 1 }}>
+            <button onClick={() => patch({ reps: Math.max(0, last.reps - 1) })} aria-label="Fewer reps logged">−</button>
+            <span className="val">{last.reps}</span>
+            <button onClick={() => patch({ reps: last.reps + 1 })} aria-label="More reps logged">+</button>
+          </div>
+          <div className="pills" style={{ flex: 1.3 }} role="group" aria-label="Reps left in tank">
+            {[0, 1, 2, 3].map((v) => <button key={v} aria-pressed={last.rir === v} onClick={() => patch({ rir: v })}>{v === 3 ? '3+' : v}</button>)}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -247,7 +317,7 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
         </div>
       </div>
       <div className="card small muted">{setupHint(ex.load, settings, load)}</div>
-      <button className="btn primary" style={{ marginTop: 'auto' }} onClick={onDone}><IconCheck /> Warm-up done</button>
+      <ActionBar label="Warm-up done" icon={<IconCheck />} onClick={onDone} />
     </>
   )
 }
@@ -288,30 +358,22 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   }, [left, settings.sound, onDone])
 
   const nex = nw ? exercise(nw.slot.exerciseId) : null
-  const label = step.reason === 'switch' ? 'Switch' : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : 'Rest'
+  const shortName = nexName.replace(/^(Flat |Seated |One-arm |Chest-supported |Standing |Single-leg )/, '')
+  const label = step.reason === 'switch' ? `Go to ${shortName}` : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : 'Rest'
+  const pairRest = nw ? a.plan.blocks[nw.block]?.restSec : undefined
   const nextLoad = nw && nex ? (nw.kind === 'warmup' ? warmLoad(a, nw, settings) : a.loads[nex.id]) : 0
   const nextReps = nw && nex ? (nw.kind === 'warmup' ? nw.reps : a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin) : 0
   return (
     <>
       {a.notice && <div className="card small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)', color: 'var(--rest)' }}>{a.notice}</div>}
-      {last && (
-        <div className="card tight between">
-          <span className="small muted">Logged · {exercise(last.exerciseId).name.split(' (')[0]}</span>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>{formatLoad(exercise(last.exerciseId).load, settings, last.load)} × {last.reps} · {last.rir === 3 ? '3+' : last.rir} in tank</span>
-        </div>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '18px 0 4px' }}>
-        <div className="ring" style={{ width: 236, height: 236, background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
-          <div style={{ width: 212, height: 212, background: 'var(--bg)' }}>
-            <div className="muted" style={{ fontSize: 13 }}>{label}</div>
-            <div className="big-num" style={{ fontSize: 64, letterSpacing: -1 }}>{fmtClock(left)}</div>
-            <div className="muted" style={{ fontSize: 13 }}>of {fmtClock(step.sec)} · beeps at 0:03</div>
+      {last && <LoggedSet a={a} setActive={setActive} settings={settings} />}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '14px 0 4px' }}>
+        <div className="ring" style={{ width: 224, height: 224, background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
+          <div style={{ width: 200, height: 200, background: 'var(--bg)' }}>
+            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 16px' }}>{label}</div>
+            <div className="big-num" style={{ fontSize: 60, letterSpacing: -1 }}>{fmtClock(left)}</div>
+            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
-        </div>
-        <div className="row" style={{ marginTop: 20 }}>
-          <button className="btn" style={{ width: 88 }} onClick={() => setActive({ ...a, restEndsAt: Math.max(Date.now(), endsAt - 15000) })}>−15 s</button>
-          <button className="btn" style={{ width: 88 }} onClick={() => setActive({ ...a, restEndsAt: endsAt + 30000 })}>+30 s</button>
-          <button className="btn" style={{ width: 88, background: 'var(--line)' }} onClick={() => { finished.current = true; onDone() }}>Skip</button>
         </div>
       </div>
       {nw && nex && (
@@ -322,13 +384,16 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
             <div style={{ flex: 1 }}>
               <div className="name">{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1}`} · {nex.name}</div>
               <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad)}</div>
+              <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>
             </div>
           </div>
         </>
       )}
-      <div className="card small muted" style={{ marginTop: 'auto' }}>
-        Tip: {nex?.cues[2] ?? nex?.cues[0] ?? 'Breathe and get ready.'}
-      </div>
+      <ActionBar label={step.reason === 'switch' ? `Start ${shortName} now` : 'Skip rest'} onClick={() => { finished.current = true; onDone() }}
+        secondary={step.reason === 'switch' ? undefined : <>
+          <button className="btn" style={{ flex: 1 }} onClick={() => setActive({ ...a, restEndsAt: Math.max(Date.now(), endsAt - 15000) })} aria-label="15 seconds less rest">−15 s</button>
+          <button className="btn" style={{ flex: 1 }} onClick={() => setActive({ ...a, restEndsAt: endsAt + 30000 })} aria-label="30 seconds more rest">+30 s</button>
+        </>} />
     </>
   )
 }
