@@ -36,10 +36,14 @@ const STATUS: Record<NonNullable<MoveItem['status']>, [string, string]> = {
 }
 
 /** Every exercise in a session animating side by side. */
-export function MovesGrid({ title, subtitle, items, settings, onClose }: { title: string; subtitle?: string; items: MoveItem[]; settings: Settings; onClose: () => void }) {
+export function MovesGrid({ title, subtitle, items, settings, onClose, focus, onFocus, onUnfocus }: {
+  title: string; subtitle?: string; items: MoveItem[]; settings: Settings; onClose: () => void
+  /** Enlarged exercise (kept in the URL so the back button returns to the grid). */
+  focus: number | null; onFocus: (i: number) => void; onUnfocus: () => void
+}) {
   const u = useLoop()
-  const [focus, setFocus] = useState<number | null>(null)
-  const f = focus != null ? items[focus] : null
+  const setFocus = (i: number | null) => (i == null ? onUnfocus() : onFocus(i))
+  const f = focus != null && focus >= 0 && focus < items.length ? items[focus] : null
   const fx = f ? exercise(f.slot.exerciseId) : null
 
   return (
@@ -73,7 +77,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose }: { title
           const phase = (u + i * 0.17) % 1
           return (
             <div key={`${ex.id}-${i}`} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: it.status === 'done' ? 0.55 : 1, outline: focus === i ? '2px solid var(--accent)' : it.status === 'now' ? '2px solid rgba(200,242,90,0.6)' : undefined }}>
-              <button onClick={() => setFocus(i)} aria-label={`Show ${ex.name} larger`} style={{ padding: 0, border: 0, background: 'var(--demo-bg)', position: 'relative' }}>
+              <button onClick={() => (focus === i ? setFocus(null) : focus != null ? onFocus(i) : setFocus(i))} aria-label={`Show ${ex.name} larger`} style={{ padding: 0, border: 0, background: 'var(--demo-bg)', position: 'relative' }}>
                 <svg viewBox="100 20 280 280" aria-hidden="true" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1' }}>
                   {demoFrame(ex.demo, phase)}
                 </svg>

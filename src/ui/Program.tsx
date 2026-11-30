@@ -1,9 +1,25 @@
+import { useState } from 'react'
 import { exercise } from '../domain/exercises'
 import { cycleLabel } from '../domain/cycle'
 import { day, isEdited, WEEK, WEEK_LABELS } from '../domain/program'
 import { setDeloadThisWeek, setTodaysDay, todaysDay, useCycle, useToday } from './plan'
+import { navigate } from '../lib/router'
 
-export function Program({ onPick, onEdit }: { onPick: () => void; onEdit: (dayId: string) => void }) {
+export function Program() {
+  const onPick = () => navigate('/')
+  const onEdit = (id: string) => navigate(`/program/${id}/edit`)
+  // remember expanded days so coming back from the editor lands where you left
+  const [openIds, setOpenIds] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(sessionStorage.getItem('program:open') ?? '[]') as string[]) } catch { return new Set() }
+  })
+  const toggleOpen = (id: string, isToday: boolean, open: boolean) => setOpenIds((prev) => {
+    const next = new Set(prev)
+    next.delete(id); next.delete(`-${id}`)
+    if (open && !isToday) next.add(id)
+    if (!open && isToday) next.add(`-${id}`)
+    try { sessionStorage.setItem('program:open', JSON.stringify([...next])) } catch { /* ignore */ }
+    return next
+  })
   const info = useToday()
   const ctx = useCycle()
   const today = info ?? { ...todaysDay(), doneToday: false }
@@ -35,7 +51,8 @@ export function Program({ onPick, onEdit }: { onPick: () => void; onEdit: (dayId
           const t = day(id)
           const isToday = today.dayId === id
           return (
-            <details key={dow} className="card" open={isToday}>
+            <details key={dow} className="card" open={openIds.has(id) || (isToday && !openIds.has(`-${id}`))}
+              onToggle={(e) => toggleOpen(id, isToday, (e.currentTarget as HTMLDetailsElement).open)}>
               <summary className="between" style={{ cursor: 'pointer', listStyle: 'none', minHeight: 32 }}>
                 <span><span className="muted small">{label}</span> <strong style={{ marginLeft: 6 }}>{t.name}</strong> <span className="small muted">· {t.bias}</span></span>
                 <span className="row" style={{ gap: 6 }}>{isEdited(id) && <span className="tag">Edited</span>}{isToday && <span className="tag added">Today</span>}</span>

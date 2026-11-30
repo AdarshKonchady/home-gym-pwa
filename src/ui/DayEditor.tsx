@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { db } from '../db'
 import { ALL_EXERCISES, exercise, registerCustomExercises } from '../domain/exercises'
 import { baseDay, type ProgramOverrides } from '../domain/program'
-import type { DemoKey, Exercise, LoadKind, Muscle, Pattern, Settings, Slot } from '../domain/types'
+import type { DemoKey, Exercise, LoadKind, Muscle, Pattern, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { fmtClock } from '../lib/device'
 import { IconBack, IconClose } from './Icons'
+import { goBack, navigate } from '../lib/router'
 
 const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs']
 const PATTERNS: [Pattern, string][] = [['push', 'Push'], ['pull', 'Pull'], ['squat', 'Squat'], ['hinge', 'Hinge'], ['lunge', 'Lunge'], ['arms', 'Arms'], ['raise', 'Raise'], ['legs', 'Leg machine'], ['calves', 'Calves'], ['core', 'Core']]
@@ -27,13 +28,36 @@ function Stepper({ label, value, onChange, min, max, step = 1, fmt = String }: {
   )
 }
 
-export function DayEditor({ dayId, overrides, customExercises, onClose }: { dayId: string; settings: Settings; overrides: ProgramOverrides; customExercises: Exercise[]; onClose: () => void }) {
+export type EditorView = { kind: 'list' } | { kind: 'add' } | { kind: 'pick'; index: number } | { kind: 'new'; for: string }
+
+const draftKey = (dayId: string) => `draft:${dayId}`
+function readDraft(dayId: string): Slot[] | null {
+  try { const v = sessionStorage.getItem(draftKey(dayId)); return v ? (JSON.parse(v) as Slot[]) : null } catch { return null }
+}
+function writeDraft(dayId: string, slots: Slot[] | null) {
+  try { if (slots) sessionStorage.setItem(draftKey(dayId), JSON.stringify(slots)); else sessionStorage.removeItem(draftKey(dayId)) } catch { /* ignore */ }
+}
+
+export function DayEditor({ dayId, view, overrides, customExercises }: { dayId: string; view: EditorView; overrides: ProgramOverrides; customExercises: Exercise[] }) {
   const base = baseDay(dayId)
-  const [slots, setSlots] = useState<Slot[]>(() => (overrides[dayId]?.slots ?? base.slots).map((s) => ({ ...s })))
+  const saved = (overrides[dayId]?.slots ?? base.slots).map((s) => ({ ...s }))
+  // unsaved edits live in sessionStorage so they survive moving between the editor's screens and the back button
+  const [slots, setSlotsRaw] = useState<Slot[]>(() => readDraft(dayId) ?? saved)
+  const setSlots = (f: Slot[] | ((xs: Slot[]) => Slot[])) => setSlotsRaw((xs) => {
+    const next = typeof f === 'function' ? f(xs) : f
+    writeDraft(dayId, next)
+    return next
+  })
+  const dirty = JSON.stringify(slots) !== JSON.stringify(saved)
   const [open, setOpen] = useState<number | null>(null)
-  const [picking, setPicking] = useState<number | 'new' | null>(null)
-  const [creating, setCreating] = useState(false)
   const [saving, setSaving] = useState(false)
+  const editPath = `/program/${dayId}/edit`
+  const picking: number | 'new' | null = view.kind === 'add' ? 'new' : view.kind === 'pick' ? view.index : null
+  const setPicking = (p: number | 'new' | null) => {
+    if (p == null) goBack(editPath)
+    else navigate(p === 'new' ? `${editPath}/add` : `${editPath}/pick/${p}`)
+  }
+  const closeEditor = () => goBack('/program')
 
   const update = (i: number, patch: Partial<Slot>) => setSlots((xs) => xs.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const move = (i: number, d: -1 | 1) => setSlots((xs) => {
@@ -44,23 +68,26 @@ export function DayEditor({ dayId, overrides, customExercises, onClose }: { dayI
   })
   const save = async () => {
     setSaving(true)
-    const next = { ...overrides, [dayId]: { slots } }
-    await db.kv.put({ key: 'program', value: next })
-    onClose()
+    await db.kv.put({ key: 'program', value: { ...overrides, [dayId]: { slots } } })
+    writeDraft(dayId, null)
+    closeEditor()
   }
   const reset = async () => {
     const next = { ...overrides }
     delete next[dayId]
     await db.kv.put({ key: 'program', value: next })
-    onClose()
+    writeDraft(dayId, null)
+    setSlotsRaw(base.slots.map((s) => ({ ...s })))
+    closeEditor()
   }
+  const discard = () => { writeDraft(dayId, null); setSlotsRaw(saved) }
 
-  if (creating) {
-    return <CustomExerciseForm existing={customExercises} onCancel={() => setCreating(false)} onSaved={(ex) => {
-      setCreating(false)
-      if (picking === 'new') setSlots((xs) => [...xs, { exerciseId: ex.id, sets: 3, repMin: 8, repMax: 12, restSec: ex.kind === 'compound' ? 120 : 75 }])
-      else if (typeof picking === 'number') update(picking, { exerciseId: ex.id })
-      setPicking(null)
+  if (view.kind === 'new') {
+    const target = view.for
+    return <CustomExerciseForm existing={customExercises} onCancel={() => goBack(editPath)} onSaved={(ex) => {
+      if (target === 'add') setSlots((xs) => [...xs, { exerciseId: ex.id, sets: 3, repMin: 8, repMax: 12, restSec: ex.kind === 'compound' ? 120 : 75 }])
+      else update(Number(target), { exerciseId: ex.id })
+      goBack(editPath, 2) // close the form and the picker underneath it
     }} />
   }
 
@@ -74,7 +101,7 @@ export function DayEditor({ dayId, overrides, customExercises, onClose }: { dayI
           <div style={{ fontWeight: 600 }}>{picking === 'new' ? 'Add exercise' : 'Change exercise'}</div>
           <div style={{ width: 44 }} />
         </div>
-        <button className="btn accent-outline" onClick={() => setCreating(true)}>+ Create a custom exercise</button>
+        <button className="btn accent-outline" onClick={() => navigate(`${editPath}/new-exercise?for=${picking === 'new' ? 'add' : picking}`)}>+ Create a custom exercise</button>
         <div className="scroll">
           {groups.map(([label, xs]) => (
             <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -103,10 +130,16 @@ export function DayEditor({ dayId, overrides, customExercises, onClose }: { dayI
   return (
     <main className="screen">
       <div className="between">
-        <button className="btn icon" onClick={onClose} aria-label="Close without saving"><IconClose /></button>
+        <button className="btn icon" onClick={() => { discard(); closeEditor() }} aria-label="Close without saving"><IconClose /></button>
         <div style={{ fontWeight: 600 }}>Edit {base.name}</div>
         <div style={{ width: 44 }} />
       </div>
+      {dirty && (
+        <div className="card between small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)' }}>
+          <span style={{ color: 'var(--rest)' }}>Unsaved changes</span>
+          <button className="btn ghost" style={{ minHeight: 36 }} onClick={discard}>Discard</button>
+        </div>
+      )}
       <div className="small muted">Order matters: the first two compound lifts are the day's main lifts. They keep the most sets when time is short and get warm-ups.</div>
       <div className="scroll">
         {slots.map((s, i) => {
@@ -148,7 +181,7 @@ export function DayEditor({ dayId, overrides, customExercises, onClose }: { dayI
         <button className="btn ghost" style={{ borderStyle: 'dashed', borderColor: 'var(--line-2)' }} onClick={() => setPicking('new')}>+ Add exercise</button>
       </div>
       <button className="btn ghost small" onClick={reset}>Reset {base.name} to the default plan</button>
-      <button className="btn primary" onClick={save} disabled={saving || slots.length === 0}>Save {base.name}</button>
+      <button className="btn primary" onClick={save} disabled={saving || slots.length === 0 || !dirty}>{dirty ? `Save ${base.name}` : 'No changes'}</button>
     </main>
   )
 }

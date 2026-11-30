@@ -15,6 +15,7 @@ import { fmtClock, unlockAudio } from '../lib/device'
 import { painLog, startSession, type ActiveSession } from '../session'
 import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
 import { MovesGrid } from './MovesGrid'
+import { goBack, navigate, withQuery } from '../lib/router'
 import { todaysMinutes, useToday, usePlan, type TodayInfo } from './plan'
 
 export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number; restLabel?: string }) {
@@ -36,7 +37,7 @@ export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { 
   )
 }
 
-function CareCard({ settings, onStart }: { settings: Settings; onStart: (a: ActiveSession) => void }) {
+function CareCard({ settings, onStart, active }: { settings: Settings; onStart: (a: ActiveSession) => void; active: ActiveSession | null }) {
   const info = useLiveQuery(async () => {
     const since = mondayOf(Date.now())
     const week = await db.sessions.filter((x) => x.dayId === 'care-triceps' && !!x.endedAt && x.startedAt >= since).count()
@@ -45,6 +46,7 @@ function CareCard({ settings, onStart }: { settings: Settings; onStart: (a: Acti
   }, [])
   const [busy, setBusy] = useState(false)
   const start = async (id: 'care-triceps' | 'care-foosball') => {
+    if (active) { navigate('/workout'); return }
     unlockAudio()
     setBusy(true)
     onStart(await startSession(fitSession(day(id), 30), settings))
@@ -90,13 +92,15 @@ function BackupNudge() {
   )
 }
 
-export function Today(props: { settings: Settings; onPickTime: () => void; onStart: (a: ActiveSession) => void }) {
+type TodayProps = { settings: Settings; active: ActiveSession | null; onStart: (a: ActiveSession) => void; view: 'list' | 'moves'; focus?: string | null }
+
+export function Today(props: TodayProps) {
   const info = useToday()
   if (!info) return <main className="screen" aria-busy="true" />
   return <TodayFor key={info.dayId} info={info} {...props} />
 }
 
-function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; settings: Settings; onPickTime: () => void; onStart: (a: ActiveSession) => void }) {
+function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps & { info: TodayInfo }) {
   const { dayId, scheduled, doneToday } = info
   const minutes = todaysMinutes(settings.defaultMinutes)
   const plan = usePlan(dayId, minutes, settings.care)
@@ -106,17 +110,18 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
   const ups = plan.blocks.flatMap((b) => b.items).filter((s) => pmap[s.exerciseId]?.note?.startsWith('Up to the next weight')).length
   const dow = WEEK_LABELS.find(([d]) => d === new Date().getDay())?.[1]
   const [starting, setStarting] = useState(false)
-  const [moves, setMoves] = useState(false)
 
   const start = async () => {
+    if (active) { navigate('/workout'); return }
     unlockAudio()
     setStarting(true)
     onStart(await startSession(plan, settings))
   }
 
-  if (moves) {
+  if (view === 'moves') {
     return (
-      <MovesGrid title={`${t.name} moves`} subtitle={`${plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · tap one to see it larger`} settings={settings} onClose={() => setMoves(false)}
+      <MovesGrid title={`${t.name} moves`} subtitle={`${plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · tap one to see it larger`} settings={settings} onClose={() => goBack('/')}
+        focus={focus != null ? Number(focus) : null} onFocus={(i) => navigate(withQuery('focus', String(i)))} onUnfocus={() => goBack('/today/moves')}
         items={plan.blocks.flatMap((b) => b.items.map((s) => ({ slot: { ...s, restSec: b.restSec }, load: (pmap[s.exerciseId] ?? initialState(s, settings)).load, superset: b.items.length > 1 })))} />
     )
   }
@@ -127,7 +132,7 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         <div className="eyebrow">{scheduled ? dow : doneToday ? `${dow} · next workout` : `${dow} · rest day — next up`}</div>
         <div className="between" style={{ marginTop: 4 }}>
           <h1>{t.name}</h1>
-          <button className="chip" onClick={onPickTime} aria-label={`Change session length, now about ${Math.round(plan.estimatedSec / 60)} minutes`}>
+          <button className="chip" onClick={() => navigate('/today/time')} aria-label={`Change session length, now about ${Math.round(plan.estimatedSec / 60)} minutes`}>
             <IconClock /> ~{Math.round(plan.estimatedSec / 60)} min <IconChevron />
           </button>
         </div>
@@ -135,7 +140,7 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         {plan.cycle && <div className="small" style={{ marginTop: 4, color: plan.cycle.deload ? 'var(--info)' : 'var(--muted)' }}>{cycleLabel(plan.cycle)}</div>}
       </div>
       <BackupNudge />
-      {settings.care && <CareCard settings={settings} onStart={onStart} />}
+      {settings.care && <CareCard settings={settings} onStart={onStart} active={active} />}
 
       {doneToday && (
         <div className="card good small" style={{ fontSize: 13 }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>
@@ -150,7 +155,7 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name).join(', ')} moved to your next {t.group} day.</div>
       )}
 
-      <button className="btn" onClick={() => setMoves(true)}><IconGrid size={18} /> See all moves</button>
+      <button className="btn" onClick={() => navigate('/today/moves')}><IconGrid size={18} /> See all moves</button>
 
       <div className="scroll">
         {plan.blocks.map((b, i) =>
@@ -166,7 +171,7 @@ function TodayFor({ info, settings, onPickTime, onStart }: { info: TodayInfo; se
         )}
       </div>
 
-      <button className="btn primary" onClick={start} disabled={starting}><IconPlay /> Start workout</button>
+      <button className="btn primary" onClick={start} disabled={starting}><IconPlay /> {active ? 'Resume workout' : 'Start workout'}</button>
     </main>
   )
 }

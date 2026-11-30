@@ -55,3 +55,17 @@ npm run build      # production build in dist/
 ## Install on a phone
 
 Open the deployed URL, then **Share → Add to Home Screen** (iPhone, Safari) or **Install app** (Android, Chrome). Open it from the home screen once while online; after that it works offline.
+
+## Navigation
+
+Every screen has its own URL, so the phone's back/forward buttons and swipe-back work everywhere:
+
+| Screen | Route |
+|---|---|
+| Today / Program / Progress / Gear tabs | `/`, `/program`, `/progress`, `/gear` |
+| Session length picker | `/today/time` |
+| All moves (and a focused move) | `/today/moves`, `?focus=N` |
+| Day editor, add, change, new custom exercise | `/program/:day/edit`, `/add`, `/pick/:i`, `/new-exercise?for=` |
+| Workout, its moves overview, end sheet, summary | `/workout`, `/workout/moves`, `?sheet=end`, `/workout/done` |
+
+Back from a workout leaves it running (a "Workout in progress" bar sits above the tabs). Finishing or discarding pops all workout screens off history, so back never reopens a finished workout. Scroll position, expanded program days and unsaved editor drafts survive back/forward. `vercel.json` rewrites unknown paths to `index.html` so deep links load.
