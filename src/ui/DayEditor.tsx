@@ -2,18 +2,19 @@ import { useState } from 'react'
 import { db } from '../db'
 import { ALL_EXERCISES, exercise, registerCustomExercises } from '../domain/exercises'
 import { baseDay, type ProgramOverrides } from '../domain/program'
-import type { DemoKey, Exercise, LoadKind, Muscle, Pattern, Slot } from '../domain/types'
+import type { DemoKey, Exercise, GearId, LoadKind, Muscle, Pattern, Settings, Slot } from '../domain/types'
+import { BUILT_IN_GEAR, missingGear, gearName } from '../domain/equipment'
+import { MUSCLES as MUSCLE_LABELS } from '../domain/volume'
 import { Demo } from '../demo/Demo'
 import { fmtClock } from '../lib/device'
 import { IconBack, IconClose } from './Icons'
 import { goBack, navigate } from '../lib/router'
 
-const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs']
 const PATTERNS: [Pattern, string][] = [['push', 'Push'], ['pull', 'Pull'], ['squat', 'Squat'], ['hinge', 'Hinge'], ['lunge', 'Lunge'], ['arms', 'Arms'], ['raise', 'Raise'], ['legs', 'Leg machine'], ['calves', 'Calves'], ['core', 'Core']]
-const LOADS: [LoadKind, string][] = [['powerblock', 'PowerBlocks'], ['bar', 'Straight bar'], ['ezbar', 'EZ bar'], ['leg', 'Leg attachment'], ['bodyweight', 'Bodyweight']]
-const DEMOS: DemoKey[] = ['bench-flat', 'bench-incline', 'pushup', 'pullup', 'chinup', 'ohp-seated', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'dip', 'skull-crusher', 'lateral-raise', 'goblet-squat', 'split-squat', 'rdl', 'rdl-single', 'step-up', 'reverse-lunge', 'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'leg-raise']
+const LOADS: [LoadKind, string][] = [['powerblock', 'PowerBlocks'], ['bar', 'Straight bar'], ['ezbar', 'EZ bar'], ['handle', 'Spin-lock handles'], ['leg', 'Leg attachment'], ['bodyweight', 'Bodyweight'], ['bodyweight-plus', 'Bodyweight, weight can be added']]
+const DEMOS: DemoKey[] = ['bench-flat', 'bench-incline', 'pushup', 'pullup', 'chinup', 'ohp-seated', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'dip', 'skull-crusher', 'lateral-raise', 'goblet-squat', 'split-squat', 'rdl', 'rdl-single', 'step-up', 'reverse-lunge', 'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'leg-raise', 'tri-iso', 'kickback', 'oh-extension', 'forearm-rotation']
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+const muscleName = (m: Muscle) => MUSCLE_LABELS.find(([k]) => k === m)?.[1] ?? m
 
 function Stepper({ label, value, onChange, min, max, step = 1, fmt = String }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step?: number; fmt?: (v: number) => string }) {
   return (
@@ -38,7 +39,7 @@ function writeDraft(dayId: string, slots: Slot[] | null) {
   try { if (slots) sessionStorage.setItem(draftKey(dayId), JSON.stringify(slots)); else sessionStorage.removeItem(draftKey(dayId)) } catch { /* ignore */ }
 }
 
-export function DayEditor({ dayId, view, overrides, customExercises }: { dayId: string; view: EditorView; overrides: ProgramOverrides; customExercises: Exercise[] }) {
+export function DayEditor({ dayId, view, overrides, customExercises, settings }: { dayId: string; view: EditorView; overrides: ProgramOverrides; customExercises: Exercise[]; settings: Settings }) {
   const base = baseDay(dayId)
   const saved = (overrides[dayId]?.slots ?? base.slots).map((s) => ({ ...s }))
   // unsaved edits live in sessionStorage so they survive moving between the editor's screens and the back button
@@ -84,7 +85,7 @@ export function DayEditor({ dayId, view, overrides, customExercises }: { dayId: 
 
   if (view.kind === 'new') {
     const target = view.for
-    return <CustomExerciseForm existing={customExercises} onCancel={() => goBack(editPath)} onSaved={(ex) => {
+    return <CustomExerciseForm settings={settings} existing={customExercises} onCancel={() => goBack(editPath)} onSaved={(ex) => {
       if (target === 'add') setSlots((xs) => [...xs, { exerciseId: ex.id, sets: 3, repMin: 8, repMax: 12, restSec: ex.kind === 'compound' ? 120 : 75 }])
       else update(Number(target), { exerciseId: ex.id })
       goBack(editPath, 2) // close the form and the picker underneath it
@@ -106,8 +107,8 @@ export function DayEditor({ dayId, view, overrides, customExercises }: { dayId: 
           {groups.map(([label, xs]) => (
             <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="section-label">{label}</div>
-              {xs.map((e) => (
-                <button key={e.id} className="card tight ex-row" style={{ textAlign: 'left', opacity: taken.has(e.id) ? 0.5 : 1 }} disabled={taken.has(e.id)}
+              {xs.map((e) => { const missing = missingGear(e, settings); return (
+                <button key={e.id} className="card tight ex-row" style={{ textAlign: 'left', opacity: taken.has(e.id) || missing.length ? 0.5 : 1 }} disabled={taken.has(e.id)}
                   onClick={() => {
                     if (picking === 'new') setSlots((s) => [...s, { exerciseId: e.id, sets: 3, repMin: e.kind === 'compound' ? 8 : 10, repMax: e.kind === 'compound' ? 12 : 15, restSec: e.kind === 'compound' ? 120 : 75 }])
                     else update(picking, { exerciseId: e.id })
@@ -116,10 +117,10 @@ export function DayEditor({ dayId, view, overrides, customExercises }: { dayId: 
                   <div className="thumb"><Demo demo={e.demo} still={0.35} label="" crop /></div>
                   <div style={{ flex: 1 }}>
                     <div className="name">{e.name}</div>
-                    <div className="sub">{e.primary.map(cap).join(', ')} · {e.kind}{taken.has(e.id) ? ' · already in this day' : ''}</div>
+                    <div className="sub">{e.primary.map(muscleName).join(', ')} · {e.kind}{taken.has(e.id) ? ' · already in this day' : missing.length ? ` · needs ${missing.map((g) => gearName(g, settings)).join(', ')}, so it gets swapped` : ''}</div>
                   </div>
                 </button>
-              ))}
+              ) })}
             </div>
           ))}
         </div>
@@ -186,12 +187,14 @@ export function DayEditor({ dayId, view, overrides, customExercises }: { dayId: 
   )
 }
 
-function CustomExerciseForm({ existing, onCancel, onSaved }: { existing: Exercise[]; onCancel: () => void; onSaved: (e: Exercise) => void }) {
+function CustomExerciseForm({ settings, existing, onCancel, onSaved }: { settings: Settings; existing: Exercise[]; onCancel: () => void; onSaved: (e: Exercise) => void }) {
   const [name, setName] = useState('')
   const [kind, setKind] = useState<'compound' | 'isolation'>('compound')
   const [pattern, setPattern] = useState<Pattern>('push')
   const [load, setLoad] = useState<LoadKind>('powerblock')
   const [primary, setPrimary] = useState<Muscle>('chest')
+  const [second, setSecond] = useState<Muscle | ''>('')
+  const [needs, setNeeds] = useState<GearId | ''>('')
   const [demo, setDemo] = useState<DemoKey>('bench-flat')
   const [perSide, setPerSide] = useState(false)
   const [startLoad, setStartLoad] = useState(20)
@@ -200,7 +203,7 @@ function CustomExerciseForm({ existing, onCancel, onSaved }: { existing: Exercis
     const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exercise'
     let id = `custom-${slug}`
     for (let n = 2; existing.some((e) => e.id === id); n++) id = `custom-${slug}-${n}`
-    const ex: Exercise = { id, name: name.trim(), kind, pattern, load, primary: [primary], secondary: [], perSide, startLoad: load === 'bodyweight' ? 0 : startLoad, cues: [], demo, swaps: [] }
+    const ex: Exercise = { id, name: name.trim(), kind, pattern, load, primary: [primary], secondary: second && second !== primary ? [second] : [], perSide, startLoad: load.startsWith('bodyweight') ? 0 : startLoad, ...(needs ? { requires: [needs] } : {}), cues: [], demo, swaps: [] }
     const all = [...existing, ex]
     await db.kv.put({ key: 'customExercises', value: all })
     registerCustomExercises(all) // available immediately, before the app re-reads storage
@@ -222,10 +225,12 @@ function CustomExerciseForm({ existing, onCancel, onSaved }: { existing: Exercis
           <button aria-pressed={kind === 'isolation'} onClick={() => setKind('isolation')}>Isolation</button>
         </div>
         <label className="small muted">Equipment<select value={load} onChange={(e) => setLoad(e.target.value as LoadKind)} style={{ ...sel, marginTop: 4 }}>{LOADS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        <label className="small muted">Main muscle<select value={primary} onChange={(e) => setPrimary(e.target.value as Muscle)} style={{ ...sel, marginTop: 4 }}>{MUSCLES.map((m) => <option key={m} value={m}>{cap(m)}</option>)}</select></label>
+        <label className="small muted">Main muscle<select value={primary} onChange={(e) => setPrimary(e.target.value as Muscle)} style={{ ...sel, marginTop: 4 }}>{MUSCLE_LABELS.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
+        <label className="small muted">Second muscle (counts as half a set)<select value={second} onChange={(e) => setSecond(e.target.value as Muscle | '')} style={{ ...sel, marginTop: 4 }}><option value="">None</option>{MUSCLE_LABELS.filter(([m]) => m !== primary).map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></label>
+        <label className="small muted">Also needs<select value={needs} onChange={(e) => setNeeds(e.target.value)} style={{ ...sel, marginTop: 4 }}><option value="">Nothing else</option>{[...BUILT_IN_GEAR.map((g) => [g.id, g.name] as const), ...settings.customGear.map((g) => [g.id, g.name] as const)].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="small muted">Movement<select value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)} style={{ ...sel, marginTop: 4 }}>{PATTERNS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        {load !== 'bodyweight' && (
-          <label className="small muted">Starting weight ({load === 'powerblock' ? 'lb per hand' : 'kg of plates'})
+        {!load.startsWith('bodyweight') && (
+          <label className="small muted">Starting weight ({load === 'powerblock' ? 'lb per hand' : load === 'handle' ? 'kg of plates per handle' : 'kg of plates'})
             <input type="number" inputMode="decimal" min={0} value={startLoad} onChange={(e) => setStartLoad(Number(e.target.value))} style={{ ...sel, marginTop: 4, width: 120, fontSize: 16 }} />
           </label>
         )}

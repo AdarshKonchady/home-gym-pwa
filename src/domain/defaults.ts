@@ -1,0 +1,35 @@
+import type { Settings } from './types'
+
+export const DEFAULT_SETTINGS: Settings = {
+  pbStage: 1,
+  pbHidden: [],
+  plates: { '2.5': 4, '5': 2 },
+  barKg: null,
+  ezKg: null,
+  handles: 2,
+  gear: {},
+  customGear: [],
+  trainDays: [1, 2, 4, 5],
+  foosballDays: [],
+  carePhase: 'calm',
+  carePhaseSince: null,
+  defaultMinutes: 45,
+  sound: true,
+  voice: true,
+  care: false,
+  setupDone: false,
+}
+
+/** Fill in fields added after a user's settings were saved, and repair impossible values. */
+export function migrateSettings(saved: Partial<Settings>): Settings {
+  const s: Settings = { ...DEFAULT_SETTINGS, ...saved }
+  const days = [...new Set(s.trainDays)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+  s.trainDays = days.length === 4 ? days : DEFAULT_SETTINGS.trainDays
+  s.foosballDays = [...new Set(s.foosballDays)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+  if (!['calm', 'build', 'speed', 'maintain'].includes(s.carePhase)) s.carePhase = 'calm'
+  s.handles = Math.max(0, Math.min(2, Math.round(Number(s.handles) || 0)))
+  if (!Array.isArray(s.pbHidden)) s.pbHidden = []
+  if (!Array.isArray(s.customGear)) s.customGear = []
+  if (typeof s.gear !== 'object' || s.gear == null) s.gear = {}
+  return s
+}

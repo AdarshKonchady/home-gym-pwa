@@ -15,7 +15,7 @@ describe('reordering during a session', () => {
     const a = session()
     expect(canReorder(a)).toBe(true)
     const b = doNext(a, 4)
-    expect(names(b)[0]).toBe('ez-curl')
+    expect(names(b)[0]).toBe(names(a)[4])
     expect(b.idx).toBe(0)
     expect(b.steps[0].kind).toBe('work')
   })

@@ -1,25 +1,65 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState } from 'react'
-import { db, importAll, isPersisted, requestPersistence, saveBackup, saveSettings } from '../db'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { db, importAll, isPersisted, patchSettings, requestPersistence, saveBackup } from '../db'
 import { say, setVoiceEnabled } from '../lib/voice'
-import { barLoads, powerblockSettings } from '../domain/equipment'
-import type { Settings } from '../domain/types'
-import { IconSound } from './Icons'
+import {
+  allPowerblockSettings, BAR_GUESS_KG, barLoads, BUILT_IN_GEAR, EZ_GUESS_KG, handleLoads, plateKeys, plateKg, plateLabel, powerblockGaps,
+} from '../domain/equipment'
+import { CARE_PHASES } from '../domain/program'
+import type { CustomGear, Settings } from '../domain/types'
+import { goBack, navigate } from '../lib/router'
+import { IconBack, IconChevron, IconSound } from './Icons'
 
-const PLATE_SIZES = ['1.25', '2.5', '5', '10']
+const check = { width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 } as const
+const fmt = (n: number) => String(Math.round(n * 100) / 100)
+const field = { background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, minHeight: 44, padding: '0 10px', fontSize: 16, color: 'var(--text)' } as const
+
+/** Back button + title row for full-screen sub-screens. */
+export function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <div className="between">
+      <button className="btn icon" onClick={onBack} aria-label="Back"><IconBack /></button>
+      <div style={{ fontWeight: 600 }}>{title}</div>
+      <div style={{ width: 44 }} />
+    </div>
+  )
+}
+
+function Counter({ label, value, onChange, min = 0, max = 99 }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }) {
+  return (
+    <div className="row">
+      <button className="btn icon" style={{ background: 'var(--card-2)' }} aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
+      <span style={{ width: 24, textAlign: 'center', fontWeight: 700 }} aria-live="polite">{value}</span>
+      <button className="btn icon" style={{ background: 'var(--card-2)' }} aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+    </div>
+  )
+}
+
+export function LinkRow({ to, children, sub }: { to: string; children: ReactNode; sub?: ReactNode }) {
+  return (
+    <button className="between" onClick={() => navigate(to)} style={{ background: 'none', border: 0, padding: 0, minHeight: 44, textAlign: 'left', width: '100%', gap: 12 }}>
+      <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 14 }}>{children}</span>{sub && <span className="small muted">{sub}</span>}</span>
+      <span style={{ transform: 'rotate(-90deg)', display: 'inline-flex', flexShrink: 0 }}><IconChevron /></span>
+    </button>
+  )
+}
 
 export function SetupScreen({ settings, firstRun }: { settings: Settings; firstRun?: boolean }) {
   const [s, setS] = useState<Settings>(settings)
   const [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  // every change is saved straight away (first run too), so the add-plate and add-equipment screens see it
   const update = (patch: Partial<Settings>) => {
-    const next = { ...s, ...patch }
-    setS(next)
-    if (!firstRun) void saveSettings(next)
+    setS((cur) => ({ ...cur, ...patch }))
+    void patchSettings(patch)
   }
-  const pb = powerblockSettings(s.pbStage)
-  const totalKg = Object.entries(s.plates).reduce((t, [k, n]) => t + Number(k) * n, 0)
+  useEffect(() => { setS(settings) }, [settings])
+  const all = allPowerblockSettings(s.pbStage)
+  const gaps = powerblockGaps(s.pbStage, s.pbHidden)
+  const keys = plateKeys(s.plates)
+  const totalKg = keys.reduce((t, k) => t + plateKg(k) * (s.plates[k] ?? 0), 0)
   const bar = barLoads(s.plates)
+  const phase = CARE_PHASES.find((p) => p.id === s.carePhase)
 
   const [persisted, setPersisted] = useState<boolean | null>(null)
   useEffect(() => { void isPersisted().then(setPersisted) }, [])
@@ -36,52 +76,102 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
       setMsg('That file is not a valid backup.')
     }
   }
+  const togglePb = (v: number) => update({ pbHidden: s.pbHidden.includes(v) ? s.pbHidden.filter((x) => x !== v) : [...s.pbHidden, v] })
 
   return (
     <main className="screen">
       <div>
         {firstRun && <div className="eyebrow">Step 1 of 1</div>}
         <h1 style={{ fontSize: 28 }}>{firstRun ? 'Your equipment' : 'Gear & settings'}</h1>
-        <div className="eyebrow" style={{ marginTop: 4 }}>The planner only uses what you list here.</div>
-      </div>
-
-      <div className="card">
-        <h2>PowerBlock Elite EXP</h2>
-        <div className="seg" style={{ marginTop: 10 }} role="group" aria-label="PowerBlock stage">
-          {([1, 2, 3] as const).map((n) => <button key={n} aria-pressed={s.pbStage === n} onClick={() => update({ pbStage: n })}>Stage {n}</button>)}
-        </div>
-        <div className="small muted" style={{ marginTop: 8 }}>{pb[0]}–{pb[pb.length - 1]} lb per hand · 2.5 lb steps</div>
-      </div>
-
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div className="between"><h2>Plates</h2><span className="small muted">{totalKg} kg total</span></div>
-        {PLATE_SIZES.map((k) => (
-          <div key={k} className="between">
-            <span style={{ fontSize: 14 }}>{k} kg</span>
-            <div className="row">
-              <button className="btn icon" style={{ background: 'var(--card-2)' }} aria-label={`Fewer ${k} kg plates`} onClick={() => update({ plates: { ...s.plates, [k]: Math.max(0, (s.plates[k] ?? 0) - 1) } })}>−</button>
-              <span style={{ width: 20, textAlign: 'center', fontWeight: 700 }}>{s.plates[k] ?? 0}</span>
-              <button className="btn icon" style={{ background: 'var(--card-2)' }} aria-label={`More ${k} kg plates`} onClick={() => update({ plates: { ...s.plates, [k]: (s.plates[k] ?? 0) + 1 } })}>+</button>
-            </div>
-          </div>
-        ))}
-        <div className="small muted">Bar loads available: {bar.map((b) => `+${b}`).join(', ')} kg</div>
+        <div className="eyebrow" style={{ marginTop: 4 }}>The planner only picks moves your gear supports.</div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h2>Bars</h2>
-        {([['barKg', 'Straight bar'], ['ezKg', 'EZ curl bar']] as const).map(([key, label]) => (
-          <div key={key} className="between">
-            <div>
-              <label htmlFor={key} style={{ fontSize: 14 }}>{label}</label>
-              <div className="small" style={{ color: s[key] == null ? 'var(--rest)' : 'var(--muted)', marginTop: 2 }}>{s[key] == null ? 'Weight unknown' : `${s[key]} kg`}</div>
-            </div>
-            <input id={key} type="number" inputMode="decimal" min={0} step={0.5} placeholder="kg" value={s[key] ?? ''}
-              onChange={(e) => update({ [key]: e.target.value === '' ? null : Number(e.target.value) } as Partial<Settings>)} />
+        <h2>PowerBlock Elite EXP</h2>
+        <div className="seg" role="group" aria-label="PowerBlock stage">
+          {([1, 2, 3] as const).map((n) => <button key={n} aria-pressed={s.pbStage === n} onClick={() => update({ pbStage: n })}>Stage {n}</button>)}
+        </div>
+        <div className="small muted">{all.length} settings per hand. Tap one you can't use to hide it.</div>
+        <div role="group" aria-label="PowerBlock settings in pounds" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 6 }}>
+          {all.map((v) => {
+            const on = !s.pbHidden.includes(v)
+            return (
+              <button key={v} aria-pressed={on} onClick={() => togglePb(v)} aria-label={`${v} pounds, ${on ? 'in use' : 'hidden'}`}
+                style={{ minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: 14, border: on ? '1px solid var(--line-2)' : '1px dashed var(--line-2)', background: on ? 'var(--card-2)' : 'transparent', color: on ? 'var(--text)' : 'var(--faint)', textDecoration: on ? undefined : 'line-through' }}>{v}</button>
+            )
+          })}
+        </div>
+        <div className="small muted">lb{gaps.length ? ` · gaps of more than 2.5 lb at ${gaps.join(', ')}` : ' · 2.5 lb steps all the way'}</div>
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="between"><h2>Plates</h2><span className="small muted">{fmt(totalKg)} kg total</span></div>
+        {keys.map((k) => (
+          <div key={k} className="between">
+            <span style={{ fontSize: 14 }}>{plateLabel(k)}</span>
+            <Counter label={`${plateLabel(k)} plates`} value={s.plates[k] ?? 0} onChange={(n) => {
+              const plates = { ...s.plates, [k]: n }
+              if (n === 0 && !['2.5', '5'].includes(k)) delete plates[k]
+              update({ plates })
+            }} />
           </div>
         ))}
-        <div className="small muted">To weigh a bar: step on a bathroom scale holding it, then subtract your own weight. Until then, lifts show as "Bar + 5 kg".</div>
+        <button className="btn ghost" style={{ borderStyle: 'dashed', borderColor: 'var(--line-2)' }} onClick={() => navigate('/gear/plates/new')}>+ Add a plate size (any weight, kg or lb)</button>
+        <div className="small muted">Bar loads: {bar.length > 1 ? bar.slice(1).map((b) => `+${fmt(b)}`).join(', ') + ' kg' : 'add plates in pairs'}</div>
       </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h2>Bars and handles</h2>
+        {([['bar', 'barKg', 'Straight bar', BAR_GUESS_KG], ['ez', 'ezKg', 'EZ curl bar', EZ_GUESS_KG]] as const).map(([gid, key, label, guess]) => {
+          const owned = s.gear[gid] !== false
+          return (
+            <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label className="toggle" style={{ fontSize: 14 }}>
+                <span>{label}</span>
+                <input type="checkbox" checked={owned} onChange={(e) => update({ gear: { ...s.gear, [gid]: e.target.checked } })} style={check} />
+              </label>
+              {owned && (
+                <div className="between">
+                  <label htmlFor={key} className="small" style={{ color: s[key] == null ? 'var(--rest)' : 'var(--muted)' }}>
+                    {s[key] == null ? `Not weighed · using ${guess} kg as a guess` : `Weighs ${s[key]} kg`}
+                  </label>
+                  <input id={key} type="number" inputMode="decimal" min={0} step={0.5} placeholder={`${guess} kg?`} value={s[key] ?? ''} style={{ width: 92 }}
+                    onChange={(e) => update({ [key]: e.target.value === '' ? null : Number(e.target.value) } as Partial<Settings>)} />
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <div className="between">
+          <div>
+            <div style={{ fontSize: 14 }}>Spin-lock handles</div>
+            <div className="small muted">{s.handles === 0 ? 'None' : s.handles === 1 ? 'One handle · plates on one end' : `Pair · plates split between them, up to ${fmt(Math.max(0, ...handleLoads(s.plates, 2)))} kg each`}</div>
+          </div>
+          <Counter label="handles" value={s.handles} max={2} onChange={(handles) => update({ handles })} />
+        </div>
+        <div className="small muted">To weigh a bar, step on a bathroom scale holding it and subtract your own weight. Until then lifts show as "Bar + 5 kg" and charts use the guess.</div>
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <h2>Stations</h2>
+        {BUILT_IN_GEAR.map((g) => (
+          <label key={g.id} className="toggle" style={{ alignItems: 'flex-start', gap: 12, minHeight: 44 }}>
+            <span><span style={{ display: 'block', fontSize: 14 }}>{g.name}</span><span className="small muted">{g.detail}</span></span>
+            <input type="checkbox" checked={s.gear[g.id] !== false} onChange={(e) => update({ gear: { ...s.gear, [g.id]: e.target.checked } })} style={{ ...check, marginTop: 2 }} />
+          </label>
+        ))}
+        {s.customGear.map((g) => (
+          <LinkRow key={g.id} to={`/gear/item/${encodeURIComponent(g.id)}`} sub={s.gear[g.id] === false ? 'Not in use' : 'Custom exercises can use it'}>{g.name}</LinkRow>
+        ))}
+        <button className="btn ghost" style={{ borderStyle: 'dashed', borderColor: 'var(--line-2)', marginTop: 4 }} onClick={() => navigate('/gear/add')}>+ Add equipment</button>
+        <div className="small muted">Moves that need something you've switched off are swapped for ones you can do.</div>
+      </div>
+
+      {!firstRun && (
+        <div className="card">
+          <LinkRow to="/program/days" sub={`${s.trainDays.length} training days${s.foosballDays.length ? ` · ${s.foosballDays.length} foosball ${s.foosballDays.length === 1 ? 'night' : 'nights'}` : ''}`}>Training days and foosball nights</LinkRow>
+        </div>
+      )}
 
       <div className="card">
         <div className="between"><h2>Default session length</h2><span style={{ fontWeight: 700 }}>{s.defaultMinutes} min</span></div>
@@ -91,26 +181,27 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
 
       <label className="card toggle">
         <span className="row"><IconSound on={s.sound} /> Sound cues (tempo and rest beeps)</span>
-        <input type="checkbox" checked={s.sound} onChange={(e) => update({ sound: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
-      </label>
-
-      <label className="card toggle" style={{ alignItems: 'flex-start', gap: 12 }}>
-        <span>
-          <span style={{ display: 'block', fontWeight: 600 }}>Triceps care</span>
-          <span className="small muted">Adds a ~20-minute routine (3× a week) and a 4-minute pre-foosball warm-up on Today, a pain check after each one, swaps dips for close-grip push-ups, and keeps triceps sets 2+ reps short of failure. Turn off once you've been pain-free for 2 weeks.</span>
-        </span>
-        <input type="checkbox" checked={s.care} onChange={(e) => update({ care: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+        <input type="checkbox" checked={s.sound} onChange={(e) => update({ sound: e.target.checked })} style={check} />
       </label>
 
       <label className="card toggle">
         <span>Voice cues (set intros, rep counts, rest countdown)</span>
-        <input type="checkbox" checked={s.voice} onChange={(e) => { update({ voice: e.target.checked }); setVoiceEnabled(e.target.checked); if (e.target.checked) say('Voice cues on') }} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 }} />
+        <input type="checkbox" checked={s.voice} onChange={(e) => { update({ voice: e.target.checked }); setVoiceEnabled(e.target.checked); if (e.target.checked) say('Voice cues on') }} style={check} />
       </label>
 
-      <div className="small muted">Also used: adjustable bench with leg attachment, power tower, squat stands.</div>
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <label className="toggle" style={{ alignItems: 'flex-start', gap: 12 }}>
+          <span>
+            <span style={{ display: 'block', fontWeight: 600 }}>Triceps care</span>
+            <span className="small muted">Short elbow-friendly routines on rest days, a pre-foosball warm-up, pain checks, and gentler swaps for dips and skull crushers.</span>
+          </span>
+          <input type="checkbox" checked={s.care} onChange={(e) => update({ care: e.target.checked, carePhaseSince: e.target.checked && s.carePhaseSince == null ? Date.now() : s.carePhaseSince })} style={{ ...check, marginTop: 2 }} />
+        </label>
+        {s.care && !firstRun && phase && <LinkRow to="/care" sub={phase.what}>Phase: {phase.name}</LinkRow>}
+      </div>
 
       {firstRun ? (
-        <button className="btn primary" onClick={() => saveSettings({ ...s, setupDone: true })}>Continue</button>
+        <button className="btn primary" onClick={() => patchSettings({ setupDone: true })}>Continue</button>
       ) : (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h2>Your data</h2>
@@ -130,6 +221,124 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
           {msg && <div className="small" role="status">{msg}</div>}
         </div>
       )}
+    </main>
+  )
+}
+
+const KG_SIZES = [0.5, 1.25, 2.5, 5, 10, 15, 20]
+const LB_SIZES = [2.5, 5, 10, 25, 35, 45]
+
+/** /gear/plates/new — add plates of any size, in kg or lb. */
+export function AddPlate({ settings }: { settings: Settings }) {
+  const [unit, setUnit] = useState<'kg' | 'lb'>('kg')
+  const [size, setSize] = useState<number | ''>('')
+  const [count, setCount] = useState(2)
+  const key = size === '' || !(size > 0) ? null : unit === 'kg' ? String(size) : `${size}lb`
+  const owned = key ? settings.plates[key] ?? 0 : 0
+  const back = () => goBack('/gear')
+  const save = async () => {
+    if (!key) return
+    await patchSettings({ plates: { ...settings.plates, [key]: owned + count } })
+    back()
+  }
+  return (
+    <main className="screen">
+      <SubHeader title="Add plates" onBack={back} />
+      <h1 style={{ fontSize: 26 }}>What size?</h1>
+      <div className="seg" role="group" aria-label="Unit">
+        <button aria-pressed={unit === 'kg'} onClick={() => { setUnit('kg'); setSize('') }}>Kilograms</button>
+        <button aria-pressed={unit === 'lb'} onClick={() => { setUnit('lb'); setSize('') }}>Pounds</button>
+      </div>
+      <div role="group" aria-label="Common sizes" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {(unit === 'kg' ? KG_SIZES : LB_SIZES).map((v) => <button key={v} className="chip" aria-pressed={size === v} style={size === v ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined} onClick={() => setSize(v)}>{v} {unit}</button>)}
+      </div>
+      <label className="card between" style={{ fontSize: 14 }}>
+        <span>Or type a size</span>
+        <span className="row" style={{ gap: 6 }}>
+          <input type="number" inputMode="decimal" min={0} step={0.25} value={size} onChange={(e) => setSize(e.target.value === '' ? '' : Number(e.target.value))} style={{ width: 90 }} aria-label={`Plate size in ${unit}`} />
+          <span className="muted">{unit}</span>
+        </span>
+      </label>
+      <div className="card between">
+        <div>
+          <div style={{ fontSize: 14 }}>How many?</div>
+          <div className="small muted">{owned ? `You already list ${owned}` : 'Pairs let you load a bar evenly'}</div>
+        </div>
+        <Counter label="plates" value={count} min={1} max={20} onChange={setCount} />
+      </div>
+      <button className="btn primary" onClick={save} disabled={!key}>{key ? `Add ${count} × ${plateLabel(key)}` : 'Pick a size'}</button>
+    </main>
+  )
+}
+
+/** /gear/add — add a piece of equipment by name. */
+export function AddGear({ settings }: { settings: Settings }) {
+  const [name, setName] = useState('')
+  const back = () => goBack('/gear')
+  const save = async () => {
+    const n = name.trim()
+    if (!n) return
+    const slug = n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item'
+    let id = `custom-${slug}`
+    for (let i = 2; settings.customGear.some((g) => g.id === id); i++) id = `custom-${slug}-${i}`
+    await patchSettings({ customGear: [...settings.customGear, { id, name: n }] })
+    back()
+  }
+  return (
+    <main className="screen">
+      <SubHeader title="Add equipment" onBack={back} />
+      <h1 style={{ fontSize: 26 }}>What else do you have?</h1>
+      <label className="card small muted" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Resistance bands, dip belt, landmine"
+          onKeyDown={(e) => { if (e.key === 'Enter') void save() }} style={field} />
+      </label>
+      <div className="small muted">When you create a custom exercise on the Program tab, you can say it needs this. If you later switch it off, that exercise is swapped out.</div>
+      <button className="btn primary" onClick={save} disabled={!name.trim()}>Add {name.trim() || 'equipment'}</button>
+    </main>
+  )
+}
+
+/** /gear/item/:id — rename, switch off or remove a piece of custom equipment. */
+export function GearItem({ settings, id }: { settings: Settings; id: string }) {
+  const item = settings.customGear.find((g) => g.id === id)
+  const [name, setName] = useState(item?.name ?? '')
+  const back = () => goBack('/gear')
+  if (!item) {
+    return (
+      <main className="screen">
+        <SubHeader title="Equipment" onBack={back} />
+        <h1 style={{ fontSize: 26 }}>Not found</h1>
+        <div className="card dashed small muted">This equipment isn't in your list any more.</div>
+        <button className="btn" onClick={back}>Back to Gear</button>
+      </main>
+    )
+  }
+  const rename = () => {
+    const n = name.trim()
+    return n && n !== item.name ? patchSettings({ customGear: settings.customGear.map((x): CustomGear => (x.id === id ? { ...x, name: n } : x)) }) : Promise.resolve()
+  }
+  const owned = settings.gear[id] !== false
+  const remove = async () => {
+    const gear = { ...settings.gear }
+    delete gear[id]
+    await patchSettings({ gear, customGear: settings.customGear.filter((x) => x.id !== id) })
+    back()
+  }
+  return (
+    <main className="screen">
+      <SubHeader title="Equipment" onBack={back} />
+      <h1 style={{ fontSize: 26 }}>{item.name}</h1>
+      <label className="card small muted" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void rename()} style={field} />
+      </label>
+      <label className="card toggle">
+        <span><span style={{ display: 'block', fontSize: 14 }}>In use</span><span className="small muted">Switch off while it's lent out or broken</span></span>
+        <input type="checkbox" checked={owned} onChange={(e) => void patchSettings({ gear: { ...settings.gear, [id]: e.target.checked } })} style={check} />
+      </label>
+      <button className="btn danger" onClick={remove}>Remove {item.name}</button>
+      <button className="btn primary" onClick={async () => { await rename(); back() }}>Done</button>
     </main>
   )
 }

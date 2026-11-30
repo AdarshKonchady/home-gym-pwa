@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { db, DEFAULT_SETTINGS, loadSettings, requestPersistence } from './db'
 import { hasExercise, registerCustomExercises } from './domain/exercises'
-import { day, setProgramOverrides, type ProgramOverrides } from './domain/program'
+import { day, setCarePhase, setProgramOverrides, type ProgramOverrides } from './domain/program'
 import type { Exercise, Settings } from './domain/types'
 import { fmtClock, useNow } from './lib/device'
 import { historyIdx, match, navigate, useLocation } from './lib/router'
@@ -13,7 +13,8 @@ import { IconGear, IconProgram, IconProgress, IconToday } from './ui/Icons'
 import { Player } from './ui/Player'
 import { Program } from './ui/Program'
 import { Progress } from './ui/Progress'
-import { SetupScreen } from './ui/Setup'
+import { AddGear, AddPlate, GearItem, SetupScreen } from './ui/Setup'
+import { CareScreen, TrainingDays } from './ui/Care'
 import { TimePicker } from './ui/TimePicker'
 import { Today } from './ui/Today'
 
@@ -49,7 +50,12 @@ function titleFor(path: string): string {
   if (path === '/today/time') return 'Session length'
   if (path === '/today/moves') return "Today's moves"
   if (path === '/program') return 'Program'
+  if (path === '/program/days') return 'Training days'
   if (path.startsWith('/program/')) return 'Edit day'
+  if (path === '/care') return 'Triceps care'
+  if (path === '/gear/plates/new') return 'Add plates'
+  if (path === '/gear/add') return 'Add equipment'
+  if (path.startsWith('/gear/item/')) return 'Equipment'
   if (path === '/progress') return 'Progress'
   if (path === '/gear' || path === '/setup') return 'Gear'
   if (path === '/workout/moves') return 'Workout · moves'
@@ -90,11 +96,18 @@ export default function App() {
   registerCustomExercises(custom.exercises)
   setProgramOverrides(custom.program, hasExercise)
   const s: Settings = settings ?? DEFAULT_SETTINGS
+  setCarePhase(s.carePhase)
 
   const startWorkout = (a: ActiveSession) => {
     setActive({ ...a, startIdx: historyIdx() })
     navigate('/workout')
   }
+
+  // gear sub-screens: reachable from first-run setup and from the Gear tab
+  const gearItem = match('/gear/item/:id', path)
+  if (path === '/gear/plates/new') return <div className="app"><AddPlate settings={s} /></div>
+  if (path === '/gear/add') return <div className="app"><AddGear settings={s} /></div>
+  if (gearItem) return <div className="app"><GearItem key={gearItem.id} settings={s} id={gearItem.id} /></div>
 
   if (!s.setupDone) return <div className="app"><SetupScreen settings={s} firstRun /></div>
   if (path === '/setup') return <Redirect to="/" />
@@ -114,8 +127,10 @@ export default function App() {
     else if (path.endsWith('/new-exercise')) view = { kind: 'new', for: query.get('for') ?? 'add' }
     else if (edit.i != null) view = { kind: 'pick', index: Number(edit.i) }
     try { day(edit.day) } catch { return <Redirect to="/program" /> }
-    return <div className="app"><DayEditor key={edit.day} dayId={edit.day} view={view} overrides={custom.program} customExercises={custom.exercises} /></div>
+    return <div className="app"><DayEditor key={edit.day} dayId={edit.day} view={view} overrides={custom.program} customExercises={custom.exercises} settings={s} /></div>
   }
+  if (path === '/program/days') return <div className="app"><TrainingDays settings={s} /></div>
+  if (path === '/care') return <div className="app"><CareScreen settings={s} /></div>
   if (path === '/today/time') return <div className="app"><TimePicker settings={s} /></div>
   if (path === '/today/moves') return <div className="app"><Today settings={s} active={active} onStart={startWorkout} view="moves" focus={query.get('focus')} /></div>
 
@@ -124,7 +139,7 @@ export default function App() {
   if (!tab) return <Redirect to="/" />
   let screen: ReactNode
   if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" />
-  else if (path === '/program') screen = <Program />
+  else if (path === '/program') screen = <Program settings={s} />
   else if (path === '/progress') screen = <Progress settings={s} />
   else screen = <SetupScreen settings={s} />
 

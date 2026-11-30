@@ -6,10 +6,11 @@ import { exercise, registerCustomExercises, hasExercise } from './exercises'
 import { afterDeload, initialState, nextTarget } from './overload'
 import { baseDay, day, setProgramOverrides } from './program'
 import { fitSession, mainLifts, planSets } from './timefit'
+import { DEFAULT_SETTINGS } from './defaults'
 import type { Exercise, Settings, SetLog, Slot } from './types'
 import { buildSteps } from '../session'
 
-const settings: Settings = { pbStage: 1, plates: { '2.5': 4, '5': 2 }, barKg: null, ezKg: null, defaultMinutes: 60, sound: true, voice: false, care: false, setupDone: true }
+const settings: Settings = { ...DEFAULT_SETTINGS, defaultMinutes: 60, voice: false, care: false, setupDone: true }
 const WEEK = 7 * 86400000
 const logs = (load: number, reps: number[], rir: number[]): SetLog[] =>
   reps.map((r, i) => ({ sessionId: 1, exerciseId: 'x', setIndex: i, load, reps: r, rir: rir[i], at: 0 }))
@@ -33,16 +34,16 @@ describe('training cycle', () => {
     const r1 = applyCycle(ua, cycleInfo(start, start + 2 * WEEK))
     expect(r1.slots.find((s) => s.exerciseId === 'db-bench')!.sets).toBe(5)
     expect(r1.slots.find((s) => s.exerciseId === 'pullup')!.sets).toBe(5)
-    expect(r1.slots.find((s) => s.exerciseId === 'ez-curl')!.sets).toBe(3)
+    expect(r1.slots.find((s) => s.exerciseId === 'lateral-raise')!.sets).toBe(3)
     const r2 = applyCycle(ua, cycleInfo(start, start + 4 * WEEK), new Set(['pullup']))
-    expect(r2.slots.find((s) => s.exerciseId === 'ez-curl')!.sets).toBe(4)
+    expect(r2.slots.find((s) => s.exerciseId === 'lateral-raise')!.sets).toBe(4)
     expect(r2.slots.find((s) => s.exerciseId === 'pullup')!.sets).toBe(4)
   })
   it('deload halves sets and drops extras', () => {
     const d = applyCycle(day('upper-a'), cycleInfo(start, start + 5 * WEEK))
-    expect(d.slots.map((s) => s.sets)).toEqual([2, 2, 2, 2, 2, 2])
+    expect(d.slots.map((s) => s.sets)).toEqual(d.slots.map(() => 2))
     expect(d.extras).toEqual([])
-    expect(planSets(fitSession(d, 60))).toBe(12)
+    expect(planSets(fitSession(d, 60))).toBe(d.slots.length * 2)
   })
   it('a deload session keeps weights and counts the session', () => {
     const bench: Slot = { exerciseId: 'db-bench', sets: 2, repMin: 6, repMax: 10, restSec: 150 }
@@ -98,8 +99,8 @@ describe('editable program', () => {
     setProgramOverrides({ 'upper-a': { slots: [{ exerciseId: 'dips', sets: 4, repMin: 6, repMax: 10, restSec: 150 }, { exerciseId: 'chinup', sets: 4, repMin: 6, repMax: 10, restSec: 150 }] } })
     expect(day('upper-a').slots.map((s) => s.exerciseId)).toEqual(['dips', 'chinup'])
     expect(mainLifts(day('upper-a'))).toEqual(['dips', 'chinup'])
-    expect(baseDay('upper-a').slots.length).toBe(6)
-    expect(day('upper-b').slots.length).toBe(6)
+    expect(baseDay('upper-a').slots.length).toBe(7)
+    expect(day('upper-b').slots.length).toBe(7)
   })
   it('custom exercises can be used in a day and fit like any other lift', () => {
     const custom: Exercise = { id: 'custom-close-grip-press', name: 'Close-grip DB press', kind: 'compound', pattern: 'push', load: 'powerblock', primary: ['triceps'], secondary: [], startLoad: 25, cues: [], demo: 'bench-flat', swaps: [] }

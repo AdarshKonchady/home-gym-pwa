@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { DEFAULT_SETTINGS, migrateSettings } from './domain/defaults'
 import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
 
 export interface SessionRow {
@@ -37,25 +38,23 @@ db.version(1).stores({
   kv: 'key',
 })
 
-export const DEFAULT_SETTINGS: Settings = {
-  pbStage: 1,
-  plates: { '2.5': 4, '5': 2 },
-  barKg: null,
-  ezKg: null,
-  defaultMinutes: 45,
-  sound: true,
-  voice: true,
-  care: false,
-  setupDone: false,
-}
+export { DEFAULT_SETTINGS, migrateSettings }
 
 export async function loadSettings(): Promise<Settings> {
   const row = await db.kv.get('settings')
-  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) }
+  return migrateSettings((row?.value as Partial<Settings>) ?? {})
 }
 
 export async function saveSettings(s: Settings) {
   await db.kv.put({ key: 'settings', value: s })
+}
+
+/** Merge a change into the stored settings (safe when several changes land quickly). */
+export async function patchSettings(patch: Partial<Settings>) {
+  await db.transaction('rw', db.kv, async () => {
+    const cur = await loadSettings()
+    await db.kv.put({ key: 'settings', value: { ...cur, ...patch } })
+  })
 }
 
 /** Ask the browser not to evict our data under storage pressure. */

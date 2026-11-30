@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { afterCare, initialState, nextTarget } from './overload'
-import { day } from './program'
+import { applyCare, day, setCarePhase } from './program'
 import { fitSession, planSets } from './timefit'
+import { DEFAULT_SETTINGS } from './defaults'
 import type { Settings, SetLog, Slot } from './types'
-import { applyCare } from '../ui/plan'
 
-const settings: Settings = { pbStage: 1, plates: { '2.5': 4, '5': 2 }, barKg: null, ezKg: null, defaultMinutes: 60, sound: true, voice: false, care: true, setupDone: true }
+const settings: Settings = { ...DEFAULT_SETTINGS, defaultMinutes: 60, voice: false, care: true, setupDone: true }
 const logs = (load: number, reps: number[], rir: number[]): SetLog[] =>
   reps.map((r, i) => ({ sessionId: 1, exerciseId: 'x', setIndex: i, load, reps: r, rir: rir[i], at: 0 }))
 const kick: Slot = { exerciseId: 'db-kickback', sets: 3, repMin: 12, repMax: 15, restSec: 60 }
@@ -15,17 +15,25 @@ const hold: Slot = { exerciseId: 'tri-iso-hold', sets: 4, repMin: 30, repMax: 45
 describe('triceps care', () => {
   it('the care routine runs in full in under 25 minutes', () => {
     const p = fitSession(day('care-triceps'), 30)
-    expect(planSets(p)).toBe(11)
+    expect(planSets(p)).toBe(day('care-triceps').slots.reduce((t, s) => t + s.sets, 0))
+    expect(p.deferred).toEqual([])
     expect(p.estimatedSec / 60).toBeLessThan(25)
   })
-  it('the foosball warm-up takes under 5 minutes', () => {
-    const p = fitSession(day('care-foosball'), 30)
-    expect(planSets(p)).toBe(3)
-    expect(p.estimatedSec / 60).toBeLessThan(5)
+  it('the foosball warm-up takes under 5 minutes in every phase', () => {
+    for (const ph of ['calm', 'build', 'speed', 'maintain'] as const) {
+      setCarePhase(ph)
+      const p = fitSession(day('care-foosball'), 30)
+      expect(planSets(p)).toBe(day('care-foosball').slots.reduce((t, s) => t + s.sets, 0))
+      expect(p.estimatedSec / 60).toBeLessThan(5)
+    }
+    setCarePhase('calm')
   })
   it('pain 0–3 progresses normally', () => {
-    const p = afterCare(initialState(kick, settings), kick, logs(10, [15, 15, 15], [2, 2, 1]), settings, 2)
-    expect(p.load).toBe(15)
+    const l = logs(10, [15, 15, 15], [2, 2, 1])
+    const p = afterCare(initialState(kick, settings), kick, l, settings, 2)
+    expect(p).toEqual(nextTarget(initialState(kick, settings), kick, l, settings))
+    expect(p.load).toBe(10)
+    expect(p.note).toMatch(/Reps first/)
   })
   it('pain 4–5 holds the weight', () => {
     const p = afterCare(initialState(kick, settings), kick, logs(10, [15, 15, 15], [2, 2, 1]), settings, 5)

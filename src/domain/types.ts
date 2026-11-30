@@ -1,11 +1,23 @@
 export type Muscle =
-  | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps'
+  | 'chest' | 'back' | 'shoulders' | 'reardelts' | 'biceps' | 'triceps' | 'forearms'
   | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs'
 
 export type Pattern = 'push' | 'pull' | 'squat' | 'hinge' | 'lunge' | 'arms' | 'raise' | 'legs' | 'calves' | 'core'
 
-/** How a lift is loaded. Drives load steps and formatting. */
-export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'handle' | 'bodyweight'
+/**
+ * How a lift is loaded. Drives load steps and formatting.
+ * `handle`: spin-lock dumbbell handles (load is per handle). `bodyweight-plus`: bodyweight with an optional
+ * PowerBlock or backpack added (load is lb added).
+ */
+export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'handle' | 'bodyweight' | 'bodyweight-plus'
+
+/** Equipment a move can need. Built-in ids, or `custom-…` for equipment the user added. */
+export type GearId = 'bench' | 'leg' | 'tower' | 'stands' | 'bar' | 'ez' | 'handles' | (string & {})
+
+/** Triceps-care phase: holds only, slow loaded lowering, fast light reps, then a light upkeep routine. */
+export type CarePhase = 'calm' | 'build' | 'speed' | 'maintain'
+
+export interface CustomGear { id: string; name: string }
 
 export type DemoKey =
   | 'bench-flat' | 'bench-incline' | 'pushup' | 'pullup' | 'chinup' | 'ohp-seated' | 'row-one-arm' | 'row-chest-supported'
@@ -26,11 +38,15 @@ export interface Exercise {
   perSide?: boolean
   /** Timed hold: the rep range is seconds. */
   hold?: boolean
+  /** Fast reps (about 2 s each) instead of the 3-1-1 tempo. */
+  fast?: boolean
   /** Starting load in the lift's own unit (lb per hand for PowerBlock, kg added for plates). */
   startLoad: number
   cues: string[]
   demo: DemoKey
   swaps: string[]
+  /** Equipment this move needs; it is swapped out when any of it is missing. */
+  requires?: GearId[]
 }
 
 export interface Slot {
@@ -51,14 +67,31 @@ export interface DayTemplate {
   extras: Slot[]
   /** General warm-up time for this day (defaults to the standard warm-up). */
   warmupSec?: number
+  /** Pause between exercises (defaults to a minute). */
+  transitionSec?: number
 }
 
 export interface Settings {
   pbStage: 1 | 2 | 3
-  /** Plate size in kg -> count owned. */
+  /** PowerBlock settings (lb) the user can't or doesn't want to use. */
+  pbHidden: number[]
+  /** Plate size -> count owned. Keys are kg ("2.5") or pounds with a suffix ("5lb"). */
   plates: Record<string, number>
+  /** Weighed bar weights; null = not weighed yet (a guess is used for charts and warm-ups). */
   barKg: number | null
   ezKg: number | null
+  /** Spin-lock dumbbell handles owned (0, 1 or 2). */
+  handles: number
+  /** Which pieces of equipment are owned. Missing keys count as owned. */
+  gear: Record<string, boolean>
+  customGear: CustomGear[]
+  /** Training days (JS getDay: Sun=0 … Sat=6), exactly four. */
+  trainDays: number[]
+  /** Nights the user plays foosball. */
+  foosballDays: number[]
+  carePhase: CarePhase
+  /** When the current care phase started (ms). */
+  carePhaseSince: number | null
   defaultMinutes: number
   sound: boolean
   voice: boolean
@@ -79,6 +112,8 @@ export interface SessionPlan {
   targetMinutes: number
   estimatedSec: number
   warmupSec: number
+  /** Pause between exercises; older saved plans don't have it. */
+  transitionSec?: number
   blocks: PlanBlock[]
   deferred: Slot[]
   added: string[]
@@ -121,5 +156,7 @@ export interface ProgressState {
   resets: number
   /** Completed sessions with this lift; under 2 means weights are still being calibrated. */
   sessions?: number
+  /** When the load last went up (care Build phase allows one step a week). */
+  lastUpAt?: number
   note?: string
 }
