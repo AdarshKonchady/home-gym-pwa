@@ -155,6 +155,8 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
   const deload = !!a.plan.cycle?.deload
   const hold = !!ex.hold
+  // an isometric press is held; a timed move like wrist circles just keeps going
+  const press = hold && ex.primary.includes('triceps')
   const careSession = isCareDay(a.plan.dayId)
   const gentle = settings.care && !careSession && ex.primary.includes('triceps')
   const [reps, setReps] = useState(goal)
@@ -169,13 +171,14 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const expected = hold ? goal : goal * REP_SEC
   const inRep = elapsed % REP_SEC
   const cue = hold
-    ? (elapsed < goal ? `Hold… ${Math.ceil(goal - elapsed)}` : 'Release')
+    ? (elapsed < goal ? `${press ? 'Hold' : 'Keep going'}… ${Math.ceil(goal - elapsed)}` : press ? 'Release' : 'Stop')
     : ex.fast ? (inRep < TEMPO[0] ? 'Lower' : 'Snap') : inRep < TEMPO[0] ? `Lower… ${Math.ceil(TEMPO[0] - inRep)}` : inRep < TEMPO[0] + TEMPO[1] ? 'Pause' : 'Lift'
   const lastCue = useRef('')
   const repNow = Math.floor(elapsed / REP_SEC) + 1
   const lastRep = useRef(0)
   useEffect(() => {
-    if (hold) say(`Hold. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. Press at about seventy percent for ${numberWord(goal)} seconds.`)
+    if (press) say(`Hold. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. Press at about seventy percent for ${numberWord(goal)} seconds.`)
+    else if (hold) say(`${ex.name}. ${numberWord(goal)} seconds.`)
     else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps.`)
     // announce once per set
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -183,7 +186,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   useEffect(() => {
     const phase = cue.split('…')[0]
     if (hold) {
-      if (phase === 'Release' && lastCue.current !== 'Release') { if (settings.sound) beep(1046, 300, 0.3); buzz(200); say('Release') }
+      if ((phase === 'Release' || phase === 'Stop') && lastCue.current !== phase) { if (settings.sound) beep(1046, 300, 0.3); buzz(200); say(phase) }
     } else if (settings.sound && phase !== lastCue.current && elapsed < expected + 2) beep(phase === 'Lift' || phase === 'Snap' ? 990 : 660, 70, 0.15)
     lastCue.current = phase
   }, [cue, settings.sound, elapsed, expected, hold])
@@ -227,7 +230,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     <>
       <div className="demo">
         <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
-        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? `${goal} s hold` : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`}</div>
+        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? (press ? `${goal} s hold` : `${goal} s`) : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`}</div>
         {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
         {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
         {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
@@ -267,7 +270,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           </div>
         </div>
         <div style={{ flex: 1 }}>
-          <div className="small muted">{hold ? `Hold ${goal} s at about 70% effort` : `${ex.fast ? 'Fast and light' : 'Tempo 3-1-1'} · rep ${Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}`}</div>
+          <div className="small muted">{hold ? (press ? `Hold ${goal} s at about 70% effort` : `${goal} s at an easy pace`) : `${ex.fast ? 'Fast and light' : 'Tempo 3-1-1'} · rep ${Math.min(goal, Math.floor(elapsed / REP_SEC) + 1)}`}</div>
           <div className="big-num" style={{ fontSize: 26, color: 'var(--accent)', marginTop: 2 }}>{elapsed < expected + 1 ? cue : 'Finish set'}</div>
         </div>
       </div>
@@ -283,7 +286,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
 
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
-          <div className="small muted" style={{ marginBottom: 6 }}>{hold ? 'Seconds held' : 'Reps'}</div>
+          <div className="small muted" style={{ marginBottom: 6 }}>{hold ? (press ? 'Seconds held' : 'Seconds') : 'Reps'}</div>
           <div className="stepper">
             <button onClick={() => setReps((r) => Math.max(0, r - (hold ? 5 : 1)))} aria-label={hold ? 'Fewer seconds' : 'Fewer reps'}>−</button>
             <span className="val">{reps}</span>
