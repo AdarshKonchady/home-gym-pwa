@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { exercise } from '../domain/exercises'
 import { cycleLabel } from '../domain/cycle'
-import { CARE_PHASES, careDaysFor, day, isEdited, plannedDay, plannedRows, scheduleWeek, WEEK_LABELS, WEEKLY_SET_TARGET } from '../domain/program'
+import { CARE_PHASES, careDaysFor, day, isEdited, plannedDay, plannedRows, WEEK_LABELS, WEEKLY_SET_TARGET } from '../domain/program'
 import { MUSCLES, weeklyVolume } from '../domain/volume'
 import type { Settings } from '../domain/types'
-import { setDeloadThisWeek, setTodaysDay, todaysDay, useCycle, useToday } from './plan'
+import { effectiveWeek, resetWeek, setDeloadThisWeek, swappedThisWeek, switchToday, todaysDay, useCycle, useToday, useWeekVersion } from './plan'
 import { navigate } from '../lib/router'
 
-const SHORT: Record<string, string> = { 'upper-a': 'UA', 'lower-a': 'LA', 'upper-b': 'UB', 'lower-b': 'LB' }
+const SHORT: Record<string, string> = { 'upper-a': 'UA', 'lower-a': 'LA', 'upper-b': 'UB', 'lower-b': 'LB', arms: 'Arms' }
 const fmtSets = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n)}½`)
 
 export function Program({ settings }: { settings: Settings }) {
@@ -28,7 +28,9 @@ export function Program({ settings }: { settings: Settings }) {
   const info = useToday(settings)
   const ctx = useCycle()
   const today = info ?? { ...todaysDay(settings), doneToday: false }
-  const week = scheduleWeek(settings.trainDays, settings.foosballDays)
+  useWeekVersion()
+  const week = effectiveWeek(settings)
+  const swapped = swappedThisWeek(settings)
   const perWeek = CARE_PHASES.find((p) => p.id === settings.carePhase)?.perWeek ?? 3
   const careDays = settings.care ? careDaysFor(settings.trainDays, settings.foosballDays, perWeek) : []
   const vol = weeklyVolume(['upper-a', 'lower-a', 'upper-b', 'lower-b'].map((id) => plannedDay(id, settings)))
@@ -42,13 +44,13 @@ export function Program({ settings }: { settings: Settings }) {
       </div>
 
       <button className="card" onClick={() => navigate('/program/days')} aria-label="Your week. Change training days and foosball nights" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="between" style={{ width: '100%' }}><h2>Your week</h2><span className="small" style={{ color: 'var(--accent)' }}>Change days ›</span></span>
+        <span className="between" style={{ width: '100%' }}><h2>Your week{swapped.length > 0 && <span className="tag moved" style={{ marginLeft: 8 }}>Swapped</span>}</h2><span className="small" style={{ color: 'var(--accent)' }}>Change days ›</span></span>
         <span style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, width: '100%' }} aria-hidden="true">
           {WEEK_LABELS.map(([d, label]) => {
             const id = week[d]
             const foos = settings.foosballDays.includes(d)
             return (
-              <span key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', borderRadius: 8, background: id ? 'rgba(200,242,90,0.12)' : 'var(--bg)' }}>
+              <span key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', borderRadius: 8, background: id ? 'rgba(200,242,90,0.12)' : 'var(--bg)', outline: swapped.includes(d) ? '1px dashed var(--rest)' : undefined }}>
                 <span className="small muted">{label}</span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: id ? 'var(--accent)' : foos ? 'var(--info)' : 'var(--faint)' }}>{id ? SHORT[id] : foos ? 'Foos' : careDays.includes(d) ? 'care' : '—'}</span>
               </span>
@@ -57,6 +59,12 @@ export function Program({ settings }: { settings: Settings }) {
         </span>
       </button>
 
+      {swapped.length > 0 && (
+        <div className="card tight between small" style={{ borderColor: 'rgba(255,159,69,0.4)' }}>
+          <span className="muted">You swapped days this week. Next week goes back to the plan.</span>
+          <button className="btn ghost small" style={{ minHeight: 40, flexShrink: 0 }} onClick={resetWeek}>Undo swaps</button>
+        </div>
+      )}
       {ctx && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="between"><h2>Training week {ctx.cycle.week}</h2><span className="small muted">6-week blocks</span></div>
@@ -88,7 +96,7 @@ export function Program({ settings }: { settings: Settings }) {
               onToggle={(e) => toggleOpen(id, isToday, (e.currentTarget as HTMLDetailsElement).open)}>
               <summary className="between" style={{ cursor: 'pointer', listStyle: 'none', minHeight: 32 }}>
                 <span><span className="muted small">{label}</span> <strong style={{ marginLeft: 6 }}>{t.name}</strong> <span className="small muted">· {t.bias}</span></span>
-                <span className="row" style={{ gap: 6 }}>{settings.foosballDays.includes(dow) && <span className="tag" style={{ color: 'var(--info)' }}>Foosball</span>}{isEdited(id) && <span className="tag">Edited</span>}{isToday && <span className="tag added">Today</span>}</span>
+                <span className="row" style={{ gap: 6 }}>{settings.foosballDays.includes(dow) && <span className="tag" style={{ color: 'var(--info)' }}>Foosball</span>}{swapped.includes(dow) && <span className="tag moved">Swapped</span>}{isEdited(id) && <span className="tag">Edited</span>}{isToday && <span className="tag added">Today</span>}</span>
               </summary>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
                 {rows.map((r) => {
@@ -105,8 +113,7 @@ export function Program({ settings }: { settings: Settings }) {
                   )
                 })}
                 <button className="btn" style={{ marginTop: 6 }} onClick={() => onEdit(id)}>Edit {t.name}</button>
-                {!isToday && <button className="btn" onClick={() => { setTodaysDay(id); onPick() }}>Do {t.name} today</button>}
-                {isToday && today.override && <button className="btn ghost small" onClick={() => { setTodaysDay(null); onPick() }}>Back to the scheduled day</button>}
+                {!isToday && <button className="btn" onClick={() => { switchToday(settings, id); onPick() }}>Do {t.name} today</button>}
               </div>
             </details>
           )

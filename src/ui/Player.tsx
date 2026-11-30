@@ -229,10 +229,10 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   return (
     <>
       <div className="demo">
-        <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
+        <Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} />
         <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{hold ? (press ? `${goal} s hold` : `${goal} s`) : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`}</div>
         {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
-        {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
+        {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 46, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
         {!deload && (a.calibrating ?? []).includes(ex.id) && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
       </div>
       <div className="between">
@@ -350,7 +350,7 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
   return (
     <>
       <div className="demo">
-        <Demo demo={ex.demo} label={`Animated demo: ${ex.name}`} />
+        <Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} />
         <div className="small" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Warm-up {step.index + 1} of {step.of}</div>
       </div>
       <div>
@@ -427,7 +427,7 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         <>
           <div className="section-label">Up next</div>
           <div className="card ex-row">
-            <div className="thumb"><Demo demo={nex.demo} still={0.35} label="" crop /></div>
+            <div className="thumb"><Demo demo={nex.demo} ex={nex} still={0.35} label="" crop /></div>
             <div style={{ flex: 1 }}>
               <div className="name">{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1}`} · {nex.name}</div>
               <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad, nex)}</div>

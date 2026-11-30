@@ -41,7 +41,18 @@ export function phase(u: number, segs: [number, number, number][]): number {
   return segs[segs.length - 1][2]
 }
 
-/** 0 = start position, 1 = stretched/bottom. Slow (3 s) lowering, short pause, faster lift. */
-export const lowerFirst = (u: number) => phase(u, [[0.08, 0, 0], [0.44, 0, 1], [0.08, 1, 1], [0.3, 1, 0], [0.1, 0, 0]])
-/** 0 = start, 1 = contracted. Lift, squeeze, slow lowering. */
-export const liftFirst = (u: number) => phase(u, [[0.08, 0, 0], [0.3, 0, 1], [0.1, 1, 1], [0.44, 1, 0], [0.08, 0, 0]])
+/**
+ * 0 = start position, 1 = stretched/bottom. Over the ~5 s loop that is the app's 3-1-1 tempo: a 3 s
+ * lowering, a short pause in the stretch, a 1 s lift and a breath at the top. Eased in and out.
+ */
+export const lowerFirst = (u: number) => phase(u, [[0.06, 0, 0], [0.56, 0, 1], [0.12, 1, 1], [0.2, 1, 0], [0.06, 0, 0]])
+/** 0 = start, 1 = contracted. 1 s lift, squeeze, 3 s lowering. */
+export const liftFirst = (u: number) => phase(u, [[0.06, 0, 0], [0.2, 0, 1], [0.12, 1, 1], [0.56, 1, 0], [0.06, 0, 0]])
+
+/** How hard the working muscle is pushing through the loop (0.55 easing off … 1 at the lift). */
+export function effort(u: number, tempo: 'lower' | 'lift' | 'hold'): number {
+  if (tempo === 'hold') return 0.85
+  return tempo === 'lift'
+    ? phase(u, [[0.06, 0.6, 0.75], [0.2, 0.75, 1], [0.12, 1, 1], [0.56, 1, 0.55], [0.06, 0.55, 0.6]])
+    : phase(u, [[0.06, 0.6, 0.55], [0.56, 0.55, 0.7], [0.12, 0.7, 0.75], [0.2, 0.75, 1], [0.06, 1, 0.6]])
+}

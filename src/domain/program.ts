@@ -24,6 +24,19 @@ export const BASE_DAYS: DayTemplate[] = [
     extras: [] },
 ]
 
+/** A short extra session for arms and shoulders; it never moves the Upper/Lower rotation on. */
+export const ARMS_DAY: DayTemplate = { id: 'arms', name: 'Arms & shoulders', group: 'upper', bias: 'extra session',
+  slots: [s('hammer-curl', 3, 10, 15, 60), s('incline-curl', 3, 10, 15, 60), s('lateral-raise', 3, 12, 20, 45), s('oh-tri-ext', 3, 12, 15, 60)],
+  extras: [s('rear-delt-fly', 2, 12, 20, 45)] }
+
+/** Sessions outside the four-day rotation: care work and the arms extra. */
+export const isExtraDay = (id: string) => id === 'arms' || id.startsWith('care-')
+
+/** On a foosball night the arms session keeps the triceps light and fast. */
+export function armsForGameNight(t: DayTemplate): DayTemplate {
+  return { ...t, slots: t.slots.map((x) => (x.exerciseId === 'oh-tri-ext' ? s('fast-tri-ext', 2, 10, 10, 45) : x)) }
+}
+
 /**
  * Triceps-care routines by phase. Calm: holds only. Build: slow loaded lowering. Speed: adds fast, light
  * extensions (rollovers are fast). Maintain: a short upkeep routine once or twice a week.
@@ -75,7 +88,7 @@ export const CARE_SWAPS: Record<string, string> = { dips: 'close-grip-pushup', '
 
 export const WEEK_LABELS: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']]
 export const DEFAULT_TRAIN_DAYS = [1, 2, 4, 5]
-const ROTATION = ['upper-a', 'lower-a', 'upper-b', 'lower-b']
+export const ROTATION = ['upper-a', 'lower-a', 'upper-b', 'lower-b']
 const weekOrder = (d: number) => (d + 6) % 7
 
 function permutations<T>(xs: T[]): T[][] {
@@ -149,7 +162,7 @@ export function setProgramOverrides(o: ProgramOverrides | undefined, exists: (id
 }
 
 export function baseDay(id: string): DayTemplate {
-  const d = BASE_DAYS.find((x) => x.id === id) ?? careDays().find((x) => x.id === id)
+  const d = BASE_DAYS.find((x) => x.id === id) ?? (id === ARMS_DAY.id ? ARMS_DAY : undefined) ?? careDays().find((x) => x.id === id)
   if (!d) throw new Error(`Unknown day ${id}`)
   return d
 }

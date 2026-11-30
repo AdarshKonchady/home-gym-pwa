@@ -73,6 +73,12 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .seg { display: flex; gap: 4px; background: var(--bg); border-radius: 12px; padding: 4px; }
 .seg button { flex: 1; min-height: 40px; border-radius: 9px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; }
 .seg button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.focus-seg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; font-size: 14px; }
+.focus-seg .seg-sub { font-size: 11px; font-weight: 500; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.link-btn { background: none; border: 0; padding: 6px 0; min-height: 32px; color: var(--accent); font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.focus-sheet { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 30; max-width: 456px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; max-height: 85dvh; overflow-y: auto; }
+.focus-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; background: var(--bg); width: 100%; min-height: 56px; }
+.focus-row[aria-current='true'] { border-color: rgba(200, 242, 90, 0.5); }
 
 .stepper { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 12px; min-height: 48px; padding: 0 4px; }
 .stepper button { width: 44px; height: 40px; border: 0; border-radius: 10px; background: var(--card-2); font-size: 20px; }
@@ -121,3 +127,7 @@ html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
 @keyframes vt-out-right { to { opacity: 0; transform: translateX(24px); } }
 @keyframes vt-in-left { from { opacity: 0; transform: translateX(-24px); } }
 main h1:focus { outline: none; }
+.demo-cue { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; color: #d5dae0; border-top: 1px solid var(--line); background: var(--card); }
+.demo-ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--info); flex-shrink: 0; }
+.muscle-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); }
+.muscle-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
