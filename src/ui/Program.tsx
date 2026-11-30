@@ -88,7 +88,7 @@ export function Program({ settings }: { settings: Settings }) {
               onToggle={(e) => toggleOpen(id, isToday, (e.currentTarget as HTMLDetailsElement).open)}>
               <summary className="between" style={{ cursor: 'pointer', listStyle: 'none', minHeight: 32 }}>
                 <span><span className="muted small">{label}</span> <strong style={{ marginLeft: 6 }}>{t.name}</strong> <span className="small muted">· {t.bias}</span></span>
-                <span className="row" style={{ gap: 6 }}>{isEdited(id) && <span className="tag">Edited</span>}{isToday && <span className="tag added">Today</span>}</span>
+                <span className="row" style={{ gap: 6 }}>{settings.foosballDays.includes(dow) && <span className="tag" style={{ color: 'var(--info)' }}>Foosball</span>}{isEdited(id) && <span className="tag">Edited</span>}{isToday && <span className="tag added">Today</span>}</span>
               </summary>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
                 {rows.map((r) => {

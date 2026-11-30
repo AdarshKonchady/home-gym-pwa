@@ -153,6 +153,8 @@ function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps &
   const repsFirst = plan.blocks.flatMap((b) => b.items).filter((s) => pmap[s.exerciseId]?.note?.startsWith('Reps first'))
   const dow = WEEK_LABELS.find(([d]) => d === new Date().getDay())?.[1]
   const [starting, setStarting] = useState(false)
+  // on a gym day the workout comes first; on rest days and game nights, care does
+  const careFirst = settings.care && (!scheduled || doneToday || settings.foosballDays.includes(new Date().getDay()))
 
   const start = async () => {
     if (active) { navigate('/workout'); return }
@@ -183,7 +185,7 @@ function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps &
         {plan.cycle && <div className="small" style={{ marginTop: 4, color: plan.cycle.deload ? 'var(--info)' : 'var(--muted)' }}>{cycleLabel(plan.cycle)}</div>}
       </div>
       <BackupNudge />
-      {settings.care && <CareCard settings={settings} onStart={onStart} active={active} />}
+      {careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
 
       {doneToday && (
         <div className="card good small" style={{ fontSize: 13 }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>
@@ -220,6 +222,7 @@ function TodayFor({ info, settings, active, onStart, view, focus }: TodayProps &
       </div>
 
       <button className="btn primary" onClick={start} disabled={starting}><IconPlay /> {active ? 'Resume workout' : 'Start workout'}</button>
+      {settings.care && !careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
     </main>
   )
 }

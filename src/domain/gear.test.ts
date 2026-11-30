@@ -75,6 +75,10 @@ describe('the week around foosball', () => {
     expect(w[1]).not.toBe(hardest)
     expect(w[2]).not.toBe(hardest)
   })
+  it('puts a lower day on a game night when one fits', () => {
+    const w = scheduleWeek([1, 2, 4, 5], [2])
+    expect(w[2]?.startsWith('lower')).toBe(true)
+  })
   it('works for any four days', () => {
     const w = scheduleWeek([0, 3, 5, 6], [5])
     expect(Object.values(w).filter(Boolean).sort()).toEqual(['lower-a', 'lower-b', 'upper-a', 'upper-b'])

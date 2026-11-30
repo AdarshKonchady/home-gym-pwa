@@ -78,11 +78,13 @@ export function CareScreen({ settings }: { settings: Settings }) {
 export function TrainingDays({ settings }: { settings: Settings }) {
   const back = () => goBack('/program')
   const [train, setTrain] = useState<number[]>(settings.trainDays)
+  const [touched, setTouched] = useState(false)
   const foos = settings.foosballDays
   useEffect(() => { setTrain(settings.trainDays) }, [settings.trainDays])
   const toggleTrain = (d: number) => {
     const next = train.includes(d) ? train.filter((x) => x !== d) : [...train, d]
     setTrain(next)
+    setTouched(true)
     if (next.length === 4) void patchSettings({ trainDays: next })
   }
   const toggleFoos = (d: number) => void patchSettings({ foosballDays: foos.includes(d) ? foos.filter((x) => x !== d) : [...foos, d] })
@@ -107,7 +109,7 @@ export function TrainingDays({ settings }: { settings: Settings }) {
           )
         })}
       </div>
-      <div className="small" role="status" style={{ color: valid ? 'var(--muted)' : 'var(--rest)' }}>{valid ? 'Saved.' : `Pick ${4 - train.length > 0 ? `${4 - train.length} more` : `${train.length - 4} fewer`} — the program has four sessions a week.`}</div>
+      <div className="small" role="status" style={{ color: valid ? 'var(--muted)' : 'var(--rest)' }}>{valid ? (touched ? 'Saved.' : '') : `Pick ${4 - train.length > 0 ? `${4 - train.length} more` : `${train.length - 4} fewer`} — the program has four sessions a week.`}</div>
 
       <h2 style={{ marginTop: 6 }}>Foosball nights</h2>
       <div role="group" aria-label="Foosball nights" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
