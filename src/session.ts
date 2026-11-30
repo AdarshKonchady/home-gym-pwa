@@ -1,17 +1,38 @@
 import { db } from './db'
 import { exercise } from './domain/exercises'
-import { initialState, nextTarget } from './domain/overload'
+import { CALIBRATION_SESSIONS } from './domain/calibrate'
+import { afterDeload, initialState, nextTarget } from './domain/overload'
 import { day } from './domain/program'
-import { TRANSITION_SEC, SUPERSET_SWITCH_SEC } from './domain/timefit'
+import { mainLifts, SHORT_WARMUP_SEC, TRANSITION_SEC, SUPERSET_SWITCH_SEC } from './domain/timefit'
 import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
 
 export type Step =
   | { kind: 'work'; block: number; round: number; item: number; slot: Slot; rounds: number }
-  | { kind: 'rest'; sec: number; reason: 'set' | 'switch' | 'transition' }
+  | { kind: 'warmup'; block: number; slot: Slot; pct: number; reps: number; index: number; of: number }
+  | { kind: 'rest'; sec: number; reason: 'set' | 'switch' | 'transition' | 'warmup' }
+
+export const WARMUP_REST_SEC = 45
+
+/** Ramp-up sets before the day's main lifts (loaded lifts only). */
+export function warmupsFor(plan: SessionPlan, exerciseId: string): { pct: number; reps: number }[] {
+  const main = mainLifts(day(plan.dayId))
+  if (!main.includes(exerciseId) || exercise(exerciseId).load === 'bodyweight') return []
+  const short = plan.warmupSec <= SHORT_WARMUP_SEC
+  const firstLoaded = main.find((id) => exercise(id).load !== 'bodyweight')
+  if (exerciseId === firstLoaded && !short) return [{ pct: 0.5, reps: 8 }, { pct: 0.75, reps: 4 }]
+  return [{ pct: 0.6, reps: 5 }]
+}
 
 export function buildSteps(plan: SessionPlan): Step[] {
   const steps: Step[] = []
   plan.blocks.forEach((b, bi) => {
+    for (const slot of b.items) {
+      const ws = warmupsFor(plan, slot.exerciseId)
+      ws.forEach((w, i) => {
+        steps.push({ kind: 'warmup', block: bi, slot, pct: w.pct, reps: w.reps, index: i, of: ws.length })
+        steps.push({ kind: 'rest', sec: WARMUP_REST_SEC, reason: 'warmup' })
+      })
+    }
     for (let r = 0; r < b.sets; r++) {
       b.items.forEach((slot, ii) => {
         steps.push({ kind: 'work', block: bi, round: r, item: ii, slot, rounds: b.sets })
@@ -35,6 +56,10 @@ export interface ActiveSession {
   logs: SetLog[]
   loads: Record<string, number>
   goals: Record<string, number[]>
+  /** Lifts whose weight is still being found (fewer than 2 sessions logged). */
+  calibrating: string[]
+  /** Last between-set adjustment message, shown on the rest screen. */
+  notice?: string
 }
 
 const KEY = 'active-session'
@@ -65,12 +90,14 @@ export async function startSession(plan: SessionPlan, settings: Settings): Promi
   const sessionId = (await db.sessions.add({ dayId: plan.dayId, startedAt: Date.now(), plan })) as number
   const loads: Record<string, number> = {}
   const goals: Record<string, number[]> = {}
+  const calibrating: string[] = []
   for (const b of plan.blocks) for (const s of b.items) {
     const t = await targetFor(s, settings)
     loads[s.exerciseId] = t.load
+    if ((t.sessions ?? 0) < CALIBRATION_SESSIONS && exercise(s.exerciseId).load !== 'bodyweight') calibrating.push(s.exerciseId)
     goals[s.exerciseId] = Array.from({ length: s.sets }, (_, i) => t.repGoal[i] ?? t.repGoal[t.repGoal.length - 1] ?? s.repMin)
   }
-  const a: ActiveSession = { sessionId, plan, steps: buildSteps(plan), idx: 0, startedAt: Date.now(), restEndsAt: null, logs: [], loads, goals }
+  const a: ActiveSession = { sessionId, plan, steps: buildSteps(plan), idx: 0, startedAt: Date.now(), restEndsAt: null, logs: [], loads, goals, calibrating }
   saveActive(a)
   return a
 }
@@ -86,7 +113,7 @@ export async function finishSession(a: ActiveSession, settings: Settings) {
       if (!done.has(slot.exerciseId)) continue
       const logs = a.logs.filter((l) => l.exerciseId === slot.exerciseId)
       const prev = await targetFor(slot, settings)
-      await db.progress.put(nextTarget(prev, slot, logs, settings))
+      await db.progress.put(a.plan.cycle?.deload ? afterDeload(prev, logs) : nextTarget(prev, slot, logs, settings))
     }
     // carried work that got done is cleared; newly deferred work is carried to the next same-group day
     const carried = await db.carry.where('group').equals(t.group).toArray()

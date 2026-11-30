@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react'
-import { exportAll, importAll, saveSettings } from '../db'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useRef, useState } from 'react'
+import { db, importAll, isPersisted, requestPersistence, saveBackup, saveSettings } from '../db'
+import { say, setVoiceEnabled } from '../lib/voice'
 import { barLoads, powerblockSettings } from '../domain/equipment'
 import type { Settings } from '../domain/types'
 import { IconSound } from './Icons'
@@ -19,13 +21,12 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
   const totalKg = Object.entries(s.plates).reduce((t, [k, n]) => t + Number(k) * n, 0)
   const bar = barLoads(s.plates)
 
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  useEffect(() => { void isPersisted().then(setPersisted) }, [])
+  const lastBackup = useLiveQuery(async () => (await db.kv.get('lastBackupAt'))?.value as number | undefined, [])
   const doExport = async () => {
-    const blob = new Blob([await exportAll()], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `home-gym-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    const r = await saveBackup()
+    if (r) setMsg(r === 'shared' ? 'Backup saved.' : 'Backup downloaded.')
   }
   const doImport = async (f: File) => {
     try {
@@ -93,16 +94,28 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         <input type="checkbox" checked={s.sound} onChange={(e) => update({ sound: e.target.checked })} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} />
       </label>
 
+      <label className="card toggle">
+        <span>Voice cues (set intros, rep counts, rest countdown)</span>
+        <input type="checkbox" checked={s.voice} onChange={(e) => { update({ voice: e.target.checked }); setVoiceEnabled(e.target.checked); if (e.target.checked) say('Voice cues on') }} style={{ width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 }} />
+      </label>
+
       <div className="small muted">Also used: adjustable bench with leg attachment, power tower, squat stands.</div>
 
       {firstRun ? (
         <button className="btn primary" onClick={() => saveSettings({ ...s, setupDone: true })}>Continue</button>
       ) : (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <h2>Backup</h2>
-          <div className="small muted">Your data lives on this device only. Export a backup now and then.</div>
+          <h2>Your data</h2>
+          <div className="small muted">Workouts are stored on this device only.</div>
+          <div className="between small">
+            <span>Storage</span>
+            {persisted ? <span style={{ color: 'var(--accent)' }}>Protected from clean-up</span>
+              : <button className="btn" style={{ minHeight: 36 }} onClick={async () => setPersisted(await requestPersistence())}>{persisted === false ? 'Not protected — protect' : 'Checking…'}</button>}
+          </div>
+          {persisted === false && <div className="small muted">On iPhone, adding the app to your Home Screen keeps its data safe.</div>}
+          <div className="between small"><span>Last backup</span><span className="muted">{lastBackup ? new Date(lastBackup).toLocaleDateString() : 'never'}</span></div>
           <div className="row">
-            <button className="btn" style={{ flex: 1 }} onClick={doExport}>Export</button>
+            <button className="btn" style={{ flex: 1 }} onClick={doExport}>Back up</button>
             <button className="btn" style={{ flex: 1 }} onClick={() => fileRef.current?.click()}>Restore</button>
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
           </div>

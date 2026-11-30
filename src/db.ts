@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ezKg: null,
   defaultMinutes: 45,
   sound: true,
+  voice: true,
   setupDone: false,
 }
 
@@ -54,6 +55,51 @@ export async function loadSettings(): Promise<Settings> {
 
 export async function saveSettings(s: Settings) {
   await db.kv.put({ key: 'settings', value: s })
+}
+
+/** Ask the browser not to evict our data under storage pressure. */
+export async function requestPersistence(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return false
+    if (await navigator.storage.persisted()) return true
+    return await navigator.storage.persist()
+  } catch {
+    return false
+  }
+}
+
+export async function isPersisted(): Promise<boolean> {
+  try { return (await navigator.storage?.persisted?.()) ?? false } catch { return false }
+}
+
+export async function markBackedUp() {
+  await db.kv.put({ key: 'lastBackupAt', value: Date.now() })
+}
+
+/**
+ * Save a backup file: share sheet on phones (pick Google Drive, Files or iCloud), download elsewhere.
+ * Returns how it was saved, or null if the user cancelled.
+ */
+export async function saveBackup(): Promise<'shared' | 'downloaded' | null> {
+  const json = await exportAll()
+  const name = `home-gym-backup-${new Date().toISOString().slice(0, 10)}.json`
+  const file = new File([json], name, { type: 'application/json' })
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Home Gym backup' })
+      await markBackedUp()
+      return 'shared'
+    }
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') return null
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(file)
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  await markBackedUp()
+  return 'downloaded'
 }
 
 /** Everything as JSON, for a manual backup. */

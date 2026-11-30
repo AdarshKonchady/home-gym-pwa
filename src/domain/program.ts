@@ -3,7 +3,7 @@ import type { DayTemplate, Slot } from './types'
 const s = (exerciseId: string, sets: number, repMin: number, repMax: number, restSec: number): Slot =>
   ({ exerciseId, sets, repMin, repMax, restSec })
 
-export const DAYS: DayTemplate[] = [
+export const BASE_DAYS: DayTemplate[] = [
   { id: 'upper-a', name: 'Upper A', group: 'upper', bias: 'strength bias',
     slots: [s('db-bench', 4, 6, 10, 150), s('pullup', 4, 6, 10, 150), s('db-shoulder-press', 3, 8, 12, 120),
       s('db-row', 3, 8, 12, 120), s('ez-curl', 3, 8, 12, 75), s('dips', 3, 8, 12, 120)],
@@ -27,11 +27,41 @@ export const WEEK: Record<number, string | null> = { 1: 'upper-a', 2: 'lower-a',
 
 export const WEEK_LABELS: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']]
 
-export function day(id: string): DayTemplate {
-  const d = DAYS.find((x) => x.id === id)
+export type ProgramOverrides = Record<string, { slots: Slot[] }>
+
+let overrides: ProgramOverrides = {}
+
+/** Apply the user's edited days. Slots pointing at exercises that no longer exist are dropped. */
+export function setProgramOverrides(o: ProgramOverrides | undefined, exists: (id: string) => boolean = () => true) {
+  overrides = {}
+  for (const [id, v] of Object.entries(o ?? {})) {
+    const slots = v.slots.filter((s) => exists(s.exerciseId))
+    if (slots.length) overrides[id] = { slots }
+  }
+}
+
+export function baseDay(id: string): DayTemplate {
+  const d = BASE_DAYS.find((x) => x.id === id)
   if (!d) throw new Error(`Unknown day ${id}`)
   return d
 }
+
+export function isEdited(id: string): boolean {
+  return id in overrides
+}
+
+export function day(id: string): DayTemplate {
+  const d = baseDay(id)
+  const o = overrides[id]
+  if (!o) return d
+  return { ...d, slots: o.slots, extras: d.extras.filter((x) => !o.slots.some((s) => s.exerciseId === x.exerciseId)) }
+}
+
+/** Day order and default templates (ids are stable; use `day(id)` for the edited version). */
+export const DAYS = BASE_DAYS
+
+/** Current day templates with edits applied. */
+export const days = (): DayTemplate[] => BASE_DAYS.map((d) => day(d.id))
 
 /** The day scheduled for a date, or the next training day after a rest day. */
 export function dayForDate(date: Date): { dayId: string; scheduled: boolean } {
