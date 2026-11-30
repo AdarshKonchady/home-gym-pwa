@@ -93,7 +93,8 @@ export function tricepsLoad(t: DayTemplate): number {
 
 /**
  * Place the four sessions on the chosen days. The day hardest on the triceps stays off foosball nights
- * and the day before them; upper and lower days alternate where they can.
+ * and the day before them, and upper days stay off game nights where they can; upper and lower days
+ * alternate where that doesn't cost the elbows.
  */
 export function scheduleWeek(trainDays: number[], foosball: number[] = [], tpl: (id: string) => DayTemplate = day): Record<number, string | null> {
   const out: Record<number, string | null> = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }
@@ -114,8 +115,9 @@ export function scheduleWeek(trainDays: number[], foosball: number[] = [], tpl: 
     score += isRotation ? rot * 0.01 : 0.5
     order.forEach((id, i) => {
       const d = daysSorted[i]
-      const playsSoon = foosball.includes(d) || foosball.includes((d + 1) % 7)
-      if (playsSoon) score += elbow[id] >= heaviest ? 10 : elbow[id] > 0 ? 3 : 0
+      // game night itself matters most, the day before a little less
+      if (foosball.includes(d)) score += elbow[id] >= heaviest ? 10 : elbow[id] > 0 ? 5 : 0
+      else if (foosball.includes((d + 1) % 7)) score += elbow[id] >= heaviest ? 10 : elbow[id] > 0 ? 3 : 0
       const next = daysSorted[i + 1]
       if (next != null && (d + 1) % 7 === next && tpl(id).group === tpl(order[i + 1]).group) score += 2
     })
