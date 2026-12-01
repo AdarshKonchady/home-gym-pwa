@@ -49,9 +49,9 @@ function ChangeCard({ c, ex, settings }: { c: SetupChange; ex: ReturnType<typeof
   return (
     <div className="card change-card">
       <div className="small" style={{ color: 'var(--rest)', fontWeight: 600 }}>{c.from == null ? `Set up the ${KEY_NAME[c.key]}` : `Change the ${KEY_NAME[c.key]}`}</div>
-      <div className="big-num" style={{ fontSize: '2.375rem', margin: '6px 0' }}>{c.from == null ? fmt(c.to) : <>{fmt(c.from)} <span className="muted">→</span> {fmt(c.to)}</>}</div>
+      <div className="big-num" style={{ fontSize: '1.875rem', margin: '4px 0' }}>{c.from == null ? fmt(c.to) : <>{fmt(c.from)} <span className="muted">→</span> {fmt(c.to)}</>}</div>
       <ul>{changeSteps(c, ex, settings).map((t) => <li key={t}>{t}</li>)}</ul>
-      {c.key === 'powerblock' && <div className="small muted" style={{ marginTop: 4 }}>Both dumbbells. Micro weights are the 2.5 lb pieces inside the handle.</div>}
+      {c.key === 'powerblock' && changeSteps(c, ex, settings).some((t) => /micro/i.test(t)) && <div className="small muted" style={{ marginTop: 4 }}>Both dumbbells. Micro weights are the 2.5 lb pieces inside the handle.</div>}
     </div>
   )
 }
@@ -702,9 +702,9 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       <div className="ring-box">
         <div className="ring" style={{ width: 'min(15rem, 100cqw, 100cqh)', height: 'min(15rem, 100cqw, 100cqh)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
           <div style={{ width: 'calc(100% - 1.5rem)', height: 'calc(100% - 1.5rem)', background: 'var(--bg)' }}>
-            <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
+            <div className="muted" style={{ fontSize: 'min(0.9375rem, 7cqh)', textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
             <div className="big-num clock" style={{ fontSize: 'min(4rem, 19vw, 26cqh)', letterSpacing: -1 }}>{fmtClock(left)}</div>
-            <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
+            <div className="muted ring-sub" style={{ fontSize: 'min(0.9375rem, 7cqh)', textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
         </div>
       </div>
@@ -715,8 +715,8 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
             <div className="thumb"><Demo demo={nex.demo} ex={nex} still={0.35} label="" crop /></div>
             <div style={{ flex: 1 }}>
               <div className="name">{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1}`} · {nex.name}</div>
-              <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad, nex)}</div>
-              <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>
+              <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps}{nextChange ? '' : ` · ${setupHint(nex.load, settings, nextLoad, nex)}`}</div>
+              {!nextChange && <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>}
             </div>
             <button className="chip" style={{ flexShrink: 0, alignSelf: 'center' }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${nex.name}`}>Skip</button>
           </div>
