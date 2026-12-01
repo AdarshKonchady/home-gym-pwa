@@ -13,11 +13,18 @@ export const JUMP_LIMIT = 0.1
 
 const r2 = (x: number) => Math.round(x * 100) / 100
 
-/** Every real PowerBlock Elite EXP setting (lb per hand) for the stages owned. */
-export function powerblockSettings(stage: 1 | 2 | 3, hidden: number[] = []): number[] {
+/** How many 2.5 lb micro weights sit in each handle for a PowerBlock setting (0, 1 or 2). */
+export const pbMicroOf = (v: number) => Math.round((((v - 5) % 10) + 10) % 10 / 2.5)
+
+/**
+ * Every real PowerBlock Elite EXP setting (lb per hand) for the stages owned. With `micro` set, only
+ * the settings reached with that many micro weights left in each handle, so only the pin moves.
+ */
+export function powerblockSettings(stage: 1 | 2 | 3, hidden: number[] = [], micro: number | null = null): number[] {
   const all = [...PB_STAGE1, ...(stage >= 2 ? PB_STAGE2 : []), ...(stage >= 3 ? PB_STAGE3 : [])]
-  const shown = all.filter((v) => !hidden.includes(v))
-  return shown.length ? shown : all.slice(0, 1)
+  const fits = micro == null ? all : all.filter((v) => pbMicroOf(v) === micro)
+  const shown = fits.filter((v) => !hidden.includes(v))
+  return shown.length ? shown : fits.length ? fits.slice(0, 1) : all.slice(0, 1)
 }
 
 /** Every setting for the stage, hidden ones included (for the Gear chips). */
@@ -26,8 +33,8 @@ export function allPowerblockSettings(stage: 1 | 2 | 3): number[] {
 }
 
 /** Jumps bigger than 2.5 lb between the settings in use, e.g. "10→15". */
-export function powerblockGaps(stage: 1 | 2 | 3, hidden: number[] = []): string[] {
-  const s = powerblockSettings(stage, hidden)
+export function powerblockGaps(stage: 1 | 2 | 3, hidden: number[] = [], micro: number | null = null): string[] {
+  const s = powerblockSettings(stage, hidden, micro)
   const out: string[] = []
   for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > 2.5) out.push(`${s[i - 1]}→${s[i]}`)
   return out
@@ -86,13 +93,13 @@ export function handleLoads(plates: Record<string, number>, handles: number): nu
 
 export function loadSteps(kind: LoadKind, s: Settings): number[] {
   switch (kind) {
-    case 'powerblock': return powerblockSettings(s.pbStage, s.pbHidden)
+    case 'powerblock': return powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)
     case 'bar':
     case 'ezbar': return barLoads(s.plates)
     case 'leg': return legLoads(s.plates)
     case 'handle': return handleLoads(s.plates, s.handles)
     case 'bodyweight': return [0]
-    case 'bodyweight-plus': return [0, ...powerblockSettings(s.pbStage, s.pbHidden)]
+    case 'bodyweight-plus': return [0, ...powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)]
   }
 }
 
@@ -181,6 +188,34 @@ export function formatLoad(kind: LoadKind, s: Settings, load: number): string {
     case 'bodyweight': return 'Bodyweight'
     case 'bodyweight-plus': return load > 0 ? `Bodyweight + ${load} lb` : 'Bodyweight'
   }
+}
+
+/** PowerBlock Elite EXP colour rails (Stage 1): each rail gives its base weight, +2.5 lb per micro weight in the handle (up to 2). */
+const PB_RAILS: { base: number; colour: string; nth: string }[] = [
+  { base: 15, colour: 'black', nth: '1st' }, { base: 25, colour: 'white', nth: '2nd' },
+  { base: 35, colour: 'purple', nth: '3rd' }, { base: 45, colour: 'green', nth: '4th' },
+]
+export interface PbSetup { pin: string; micro: number | null }
+
+/** Where the selector pin goes and how many 2.5 lb micro weights go in each handle for a PowerBlock weight. */
+export function powerblockSetup(load: number): PbSetup {
+  if (load <= 10) return { pin: 'out (handle only)', micro: Math.max(0, Math.round((load - 5) / 2.5)) }
+  if (load > 50) return { pin: `at ${load} lb on the handle's chart`, micro: null }
+  const rail = [...PB_RAILS].reverse().find((r) => load >= r.base) ?? PB_RAILS[0]
+  return { pin: `in the ${rail.colour} rail (${rail.nth})`, micro: Math.round((load - rail.base) / 2.5) }
+}
+
+/** Plain steps to go from one PowerBlock weight to another (from = null when they're not set yet). */
+export function powerblockSteps(from: number | null, to: number): string[] {
+  const a = from == null ? null : powerblockSetup(from)
+  const b = powerblockSetup(to)
+  const out: string[] = []
+  if (!a || a.pin !== b.pin) out.push(`Selector pin ${b.pin}`)
+  if (b.micro != null && (!a || a.micro !== b.micro)) {
+    out.push(b.micro === 0 ? 'Take the micro weights out of each handle' : `${b.micro} micro weight${b.micro > 1 ? 's' : ''} in each handle${a?.micro != null && a.micro !== b.micro ? ` (${b.micro > a.micro ? 'add' : 'remove'} ${Math.abs(b.micro - a.micro)})` : ''}`)
+  }
+  if (!out.length) out.push('Same setting as now')
+  return out
 }
 
 /** What to set up before the set: PowerBlock setting or plates. */

@@ -5,7 +5,7 @@ import { hasGear, smallPlateTip } from '../domain/equipment'
 import { cycleLabel } from '../domain/cycle'
 import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
-import { initialState } from '../domain/overload'
+import { initialState, onGrid } from '../domain/overload'
 import { CARE_PHASES, day, isExtraDay, ROTATION, tricepsLoad, WEEK_LABELS } from '../domain/program'
 import { candidateFor, laterThisWeek, rotationFrom } from '../domain/focus'
 import { fitSession } from '../domain/timefit'
@@ -22,7 +22,8 @@ import { clearUndo, dayLabel, effectiveWeek, pendingUndo, switchToday, todaysMin
 
 export function ExerciseRow({ slot, settings, progress, restSec, restLabel }: { slot: Slot; settings: Settings; progress?: ProgressState; restSec: number; restLabel?: string }) {
   const ex = exercise(slot.exerciseId)
-  const p = progress ?? initialState(slot, settings)
+  const t = progress ?? initialState(slot, settings)
+  const p = { ...t, load: onGrid(slot.exerciseId, settings, t.load) }
   const up = p.note?.startsWith('Up to the next weight') || p.note?.startsWith('Add weight')
   const tip = smallPlateTip(ex.load, settings, p.load)
   return (

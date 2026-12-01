@@ -1,7 +1,7 @@
 import { db } from './db'
 import { exercise } from './domain/exercises'
 import { CALIBRATION_SESSIONS } from './domain/calibrate'
-import { afterCare, afterDeload, afterMorningCheck, initialState, nextTarget } from './domain/overload'
+import { afterCare, afterDeload, afterMorningCheck, initialState, nextTarget, onGrid } from './domain/overload'
 import { currentCarePhase, day, isCareDay } from './domain/program'
 import { effectiveLoad } from './domain/equipment'
 import { mainLifts, SHORT_WARMUP_SEC, TRANSITION_SEC, SUPERSET_SWITCH_SEC } from './domain/timefit'
@@ -92,7 +92,8 @@ export function saveActive(a: ActiveSession | null) {
 }
 
 export async function targetFor(slot: Slot, settings: Settings): Promise<ProgressState> {
-  return (await db.progress.get(slot.exerciseId)) ?? initialState(slot, settings)
+  const t = (await db.progress.get(slot.exerciseId)) ?? initialState(slot, settings)
+  return { ...t, load: onGrid(slot.exerciseId, settings, t.load) }
 }
 
 export async function startSession(plan: SessionPlan, settings: Settings): Promise<ActiveSession> {

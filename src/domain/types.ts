@@ -85,6 +85,8 @@ export interface Settings {
   pbStage: 1 | 2 | 3
   /** PowerBlock settings (lb) the user can't or doesn't want to use. */
   pbHidden: number[]
+  /** Micro weights left in each PowerBlock handle (0–2), so only the pin moves; null = change them as needed. */
+  pbMicro?: number | null
   /** Plate size -> count owned. Keys are kg ("2.5") or pounds with a suffix ("5lb"). */
   plates: Record<string, number>
   /** Weighed bar weights; null = not weighed yet (a guess is used for charts and warm-ups). */

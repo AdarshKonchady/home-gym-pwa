@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { db, importAll, isPersisted, patchSettings, requestPersistence, saveBackup } from '../db'
 import { say, setVoiceEnabled } from '../lib/voice'
 import {
-  allPowerblockSettings, BAR_GUESS_KG, barLoads, BUILT_IN_GEAR, EZ_GUESS_KG, handleLoads, plateKeys, plateKg, plateLabel, powerblockGaps,
+  allPowerblockSettings, BAR_GUESS_KG, pbMicroOf, barLoads, BUILT_IN_GEAR, EZ_GUESS_KG, handleLoads, plateKeys, plateKg, plateLabel, powerblockGaps,
 } from '../domain/equipment'
 import { CARE_PHASES } from '../domain/program'
 import type { CustomGear, Settings } from '../domain/types'
@@ -54,8 +54,9 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
     void patchSettings(patch)
   }
   useEffect(() => { setS(settings) }, [settings])
-  const all = allPowerblockSettings(s.pbStage)
-  const gaps = powerblockGaps(s.pbStage, s.pbHidden)
+  const micro = s.pbMicro ?? null
+  const all = allPowerblockSettings(s.pbStage).filter((v) => micro == null || pbMicroOf(v) === micro)
+  const gaps = powerblockGaps(s.pbStage, s.pbHidden, micro)
   const keys = plateKeys(s.plates)
   const totalKg = keys.reduce((t, k) => t + plateKg(k) * (s.plates[k] ?? 0), 0)
   const bar = barLoads(s.plates)
@@ -91,6 +92,14 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         <div className="seg" role="group" aria-label="PowerBlock stage">
           {([1, 2, 3] as const).map((n) => <button key={n} aria-pressed={s.pbStage === n} onClick={() => update({ pbStage: n })}>Stage {n}</button>)}
         </div>
+        <div className="small" style={{ fontWeight: 600 }}>Micro weights (the 2.5 lb pieces inside each handle)</div>
+        <div className="seg" role="group" aria-label="Micro weights in each handle">
+          {([0, 1, 2] as const).map((n) => <button key={n} aria-pressed={micro === n} onClick={() => update({ pbMicro: n })}>Leave {n} in</button>)}
+          <button aria-pressed={micro == null} onClick={() => update({ pbMicro: null })}>Change</button>
+        </div>
+        <div className="small muted">{micro == null
+          ? 'Any setting: the app tells you when to add or take out micro weights.'
+          : `Leave ${micro} in each handle, so only the pin moves between sets and workouts.`}</div>
         <div className="small muted">{all.length} settings per hand. Tap one you can't use to hide it.</div>
         <div role="group" aria-label="PowerBlock settings in pounds" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 6 }}>
           {all.map((v) => {
@@ -101,7 +110,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
             )
           })}
         </div>
-        <div className="small muted">lb{gaps.length ? ` · gaps of more than 2.5 lb at ${gaps.join(', ')}` : ' · 2.5 lb steps all the way'}</div>
+        <div className="small muted">lb{micro != null ? ' · 10 lb steps' : gaps.length ? ` · gaps of more than 2.5 lb at ${gaps.join(', ')}` : ' · 2.5 lb steps all the way'}</div>
       </div>
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
