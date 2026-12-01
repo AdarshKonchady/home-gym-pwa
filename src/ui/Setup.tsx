@@ -94,8 +94,8 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         </div>
         <div className="small" style={{ fontWeight: 600 }}>Micro weights (the 2.5 lb pieces inside each handle)</div>
         <div className="seg" role="group" aria-label="Micro weights in each handle">
-          {([0, 1, 2] as const).map((n) => <button key={n} aria-pressed={micro === n} onClick={() => update({ pbMicro: n })}>Leave {n} in</button>)}
-          <button aria-pressed={micro == null} onClick={() => update({ pbMicro: null })}>Change</button>
+          {([0, 1, 2] as const).map((n) => <button key={n} aria-pressed={micro === n} onClick={() => update({ pbMicro: n, pbMicroPicked: true })}>Leave {n} in</button>)}
+          <button aria-pressed={micro == null} onClick={() => update({ pbMicro: null, pbMicroPicked: true })}>Change</button>
         </div>
         <div className="small muted">{micro == null
           ? 'Any setting: the app tells you when to add or take out micro weights.'

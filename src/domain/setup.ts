@@ -3,8 +3,8 @@
  * dumbbell lift, and plates move between lifts on the same bar or handle. A set that needs a different
  * setting than the last time that equipment was used waits for the user to change it.
  */
-import { exercise } from './exercises'
-import { loadSteps, snapLoad } from './equipment'
+import { exercise, hasExercise } from './exercises'
+import { loadSteps, pbMicroOf, snapLoad } from './equipment'
 import type { Exercise, SetLog, Settings, Slot } from './types'
 
 type StepLike =
@@ -57,4 +57,25 @@ export function setupChange(steps: StepLike[], idx: number, loads: Record<string
     return was === to ? null : { key, from: was, to }
   }
   return { key, from: null, to }
+}
+
+const onPowerblock = (id: string) => hasExercise(id) && exercise(id).load === 'powerblock'
+
+/**
+ * Micro weights in each PowerBlock handle right now, read from the last PowerBlock set logged
+ * (null when none was logged). The micro weights are a chore to move, so the app keeps them as they are.
+ */
+export function microInHandles(logs: { exerciseId: string; load: number }[]): number | null {
+  for (let i = logs.length - 1; i >= 0; i--) {
+    const l = logs[i]
+    if (l.load > 0 && onPowerblock(l.exerciseId)) return pbMicroOf(l.load)
+  }
+  return null
+}
+
+/** A workout's PowerBlock weights moved onto the settings the handles allow. */
+export function fitToHandles(loads: Record<string, number>, s: Settings): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [id, v] of Object.entries(loads)) out[id] = onPowerblock(id) && v > 0 ? snapLoad('powerblock', s, v) : v
+  return out
 }

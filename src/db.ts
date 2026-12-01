@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { DEFAULT_SETTINGS, migrateSettings } from './domain/defaults'
 import { CALIBRATION_SESSIONS } from './domain/calibrate'
+import { pbMicroOf } from './domain/equipment'
 import { EXERCISES } from './domain/exercises'
 import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
 
@@ -53,6 +54,22 @@ db.version(2).stores({
     const ex = EXERCISES[p.exerciseId]
     if (ex?.load === 'powerblock' && (p.sessions ?? 0) < CALIBRATION_SESSIONS && p.load > ex.startLoad) p.load = ex.startLoad
   })
+})
+
+// keep the micro weights that are in the PowerBlock handles: read them from the last PowerBlock set logged
+db.version(3).stores({
+  sessions: '++id, dayId, startedAt',
+  sets: '++id, sessionId, exerciseId, at',
+  progress: 'exerciseId',
+  carry: '++id, group',
+  kv: 'key',
+}).upgrade(async (tx) => {
+  const row = await tx.table('kv').get('settings')
+  const saved = row?.value as Partial<Settings> | undefined
+  if (!saved || saved.pbMicroPicked) return
+  const last = await tx.table('sets').orderBy('at').reverse()
+    .filter((l: SetLog) => l.load > 0 && EXERCISES[l.exerciseId]?.load === 'powerblock').first() as SetLog | undefined
+  if (last) await tx.table('kv').put({ key: 'settings', value: { ...saved, pbMicro: pbMicroOf(last.load) } })
 })
 
 export { DEFAULT_SETTINGS, migrateSettings }

@@ -71,6 +71,8 @@ export interface ActiveSession {
   startIdx?: number
   /** All steps done or ended early; the summary is showing. */
   finished?: boolean
+  /** Micro weights per handle this workout's PowerBlock weights were fitted to (missing on workouts saved before that). */
+  handles?: number | null
 }
 
 const KEY = 'active-session'
