@@ -39,7 +39,7 @@ describe('reordering during a session', () => {
   })
 })
 
-const ids = (steps: Step[]) => steps.filter((s) => s.kind !== 'rest').map((s) => (s.kind === 'rest' ? '' : s.slot.exerciseId))
+const ids = (steps: Step[]) => steps.flatMap((s) => (s.kind === 'rest' ? [] : [s.slot.exerciseId]))
 const firstSet = (a: ActiveSession, id: string) => a.steps.findIndex((s) => s.kind === 'work' && s.slot.exerciseId === id)
 
 describe('skipping an exercise during a session', () => {
