@@ -153,7 +153,7 @@ main h1:focus { outline: none; }
 .tempo-focus { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--pc, var(--text)) 18%, transparent), transparent 64%); }
 .tempo-word { font-family: var(--head); font-weight: 700; font-size: clamp(3.5rem, 2.25rem + 10vw, 5.5rem); line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
 .tempo-word.small-word { font-size: 1.875rem; text-align: left; text-transform: none; letter-spacing: 0; }
-.tempo-fig { width: 100%; max-width: 230px; }
+.tempo-fig { width: 100%; max-width: clamp(140px, calc(100dvh - 36rem), 230px); }
 .phase-bar { position: relative; display: flex; gap: 3px; height: 12px; }
 .phase-bar i { border-radius: 4px; transition: background 0.2s; }
 .phase-bar b { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
