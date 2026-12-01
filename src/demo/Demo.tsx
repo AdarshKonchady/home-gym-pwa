@@ -24,7 +24,13 @@ export function drawDemo(ex: DemoEx, u: number, detail = false) {
  * Looping animated figure. `still` renders one frame (for thumbnails); `at` hands the point in the rep to
  * an outside clock, so the figure moves with the workout screen's rep count instead of its own loop.
  */
-export function Demo({ demo, ex, still, at, label, crop, detail }: { demo: DemoKey; ex?: DemoEx; still?: number; at?: number; label: string; crop?: boolean; detail?: boolean }) {
+export function Demo({ demo, ex, still, at, label, crop, detail, box: viewBox, cueRow = true }: {
+  demo: DemoKey; ex?: DemoEx; still?: number; at?: number; label: string; crop?: boolean; detail?: boolean
+  /** Override the 2D view box (the 3D camera frames the figure to whatever box this gives). */
+  box?: string
+  /** Show the watch cue under the figure in detail view. */
+  cueRow?: boolean
+}) {
   const [own, setU] = useState(still ?? 0)
   const driven = at != null
   const u = at ?? own
@@ -114,8 +120,8 @@ export function Demo({ demo, ex, still, at, label, crop, detail }: { demo: DemoK
   })
   const show3d = use3d && shown
   const grip = ex ? gripOf({ ...ex, demo }) : null
-  const box = crop ? '110 20 260 292' : '0 0 480 320'
-  const cue = watch?.cue ?? null
+  const box = viewBox ?? (crop ? '110 20 260 292' : '0 0 480 320')
+  const cue = cueRow ? watch?.cue ?? null : null
   return (
     <>
       <div className="fig3">
