@@ -49,7 +49,12 @@ a { color: var(--accent); }
 /* Workout screens fit one phone screen: the picture or timer gives up room, and only a very small screen scrolls */
 .screen.player { height: 100dvh; overflow-y: auto; }
 .demo.fill { flex: 1 1 0; min-height: 5.5rem; container-type: size; max-height: calc(min(100vw - 40px, 440px) * 2 / 3 + 3.5rem); display: flex; flex-direction: column; }
-.demo.fill > svg { flex: 1 1 0; min-height: 0; height: 100%; }
+.demo.fill > .fig3 { flex: 1 1 0; min-height: 0; }
+.demo.fill > .fig3 > svg { height: 100%; }
+/* 3D figure: a canvas laid over the 2D one, which stays underneath for layout and as the fallback */
+.fig3 { position: relative; }
+.fig3 > canvas, .fig3 > .fig-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fig3 > canvas { background: linear-gradient(#56667a, #2e3946); }
 /* a squeezed demo keeps the figure and drops the cue line under it */
 @container (max-height: 260px) { .demo-cue { display: none; } }
 /* exercise name and its buttons share a line; with large text the buttons move under the name */
@@ -167,7 +172,7 @@ main h1:focus { outline: none; }
 /* the tempo figure takes the room that is left, so the whole set screen fits */
 .fig-box { flex: 1 1 0; min-height: 6rem; max-height: 300px; width: 100%; container-type: size; display: flex; justify-content: center; }
 .fig-box > .tempo-fig { height: 100cqh; aspect-ratio: 260 / 292; max-width: 100%; }
-.fig-box > .tempo-fig svg { height: 100%; }
+.fig-box > .tempo-fig .fig3, .fig-box > .tempo-fig .fig3 > svg { height: 100%; }
 .phase-bar { position: relative; display: flex; gap: 3px; height: 12px; }
 .phase-bar i { border-radius: 4px; transition: background 0.2s; }
 .phase-bar b { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
