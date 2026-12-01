@@ -425,12 +425,12 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const repNow = stage === 'rep' || stage === 'switch' ? st.rep : stage === 'done' ? goal : 0
   const caution = deload ? 'Deload · stop with 3–4 left' : gentle ? 'Triceps care · stop with 2+ left' : null
   const title = (toggle: TempoView | null) => (
-    <div className="between">
-      <div style={{ minWidth: 0 }}>
+    <div className="title-row">
+      <div style={{ minWidth: 0, flex: '1 1 10rem' }}>
         <h1 style={{ fontSize: '1.5rem' }}>{ex.name}</h1>
         <div className="small muted" style={{ marginTop: 2 }}>Set {step.round + 1} of {step.rounds} · {hold ? repLabel : `${formatLoad(ex.load, settings, load)} · ${repLabel}`}</div>
       </div>
-      <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+      <div className="row" style={{ gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
         <button className="chip" onClick={() => (skipOpen ? keep() : openSkip())} aria-expanded={skipOpen} aria-label={`Skip ${ex.name}`}>Skip</button>
         {swaps.length > 0 && <button className="btn icon" onClick={() => { setSkipOpen(false); setSwapOpen((x) => !x) }} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
         {toggle && <button className="chip" onClick={() => setView(toggle)} style={{ fontWeight: 600 }}>{toggle === 'details' ? 'Details' : 'Focus'}</button>}
