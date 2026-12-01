@@ -25,6 +25,14 @@
 <main>
   <h1>Figure prototype</h1>
   <div class="note">A test page for a 3D human figure, not part of the app yet. Bright green is the working muscle, faint green is helping.</div>
+<div id="err" class="note" style="display:none;color:#ff8a80"></div>
+<script>
+  // Show load or WebGL errors on the page so a blank canvas explains itself.
+  function showErr(m) { var e = document.getElementById('err'); e.style.display = 'block'; e.textContent += (e.textContent ? ' | ' : '') + m }
+  window.addEventListener('error', function (ev) { showErr('Error: ' + ev.message + (ev.filename ? ' (' + ev.filename.split('/').pop() + ':' + ev.lineno + ')' : '')) })
+  window.addEventListener('unhandledrejection', function (ev) { showErr('Error: ' + (ev.reason && ev.reason.message || ev.reason)) })
+  try { var gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl'); if (!gl) showErr('This browser has no WebGL, so the 3D figures cannot draw.') } catch (x) { showErr('WebGL check failed: ' + x.message) }
+</script>
   <h2>Muscle groups</h2>
   <div id="groups"></div>
   <h2>Exercises</h2>
