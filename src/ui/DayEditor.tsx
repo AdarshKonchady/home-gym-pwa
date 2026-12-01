@@ -210,7 +210,7 @@ function CustomExerciseForm({ settings, existing, onCancel, onSaved }: { setting
     onSaved(ex)
   }
 
-  const sel = { background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--line)', borderRadius: 10, minHeight: 44, padding: '0 8px', width: '100%' }
+  const sel = { background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--line)', borderRadius: 10, minHeight: 44, padding: '0 8px', width: '100%', fontSize: '1.0625rem' }
   return (
     <main className="screen">
       <div className="between">
