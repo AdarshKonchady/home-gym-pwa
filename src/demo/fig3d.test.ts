@@ -1,16 +1,14 @@
 // Checks the 3D figure's poses in Node: every exercise has one, and the rig can reach what each pose asks for.
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_EXERCISES as EXERCISES } from '../domain/exercises'
 
-const dir = fileURLToPath(new URL('../../public/fig/', import.meta.url))
+const dir = new URL('../../public/fig/', import.meta.url).href
 const load = (f: string) => import(/* @vite-ignore */ dir + f)
 
 const { makeBody } = await load('core.js')
 const { makeView } = await load('scene.js')
 const { POSES } = await load('poses.js')
-const body = makeBody(JSON.parse(readFileSync(dir + 'body.json', 'utf8')))
+const body = makeBody((await load('body.json')).default)
 
 describe('3D figure', () => {
   it('has a pose for every exercise', () => {
