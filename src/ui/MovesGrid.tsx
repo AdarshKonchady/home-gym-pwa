@@ -9,9 +9,11 @@ import { IconClose } from './Icons'
 export interface MoveItem {
   slot: Slot
   load?: number
-  status?: 'done' | 'now' | 'next' | 'todo'
+  status?: 'done' | 'now' | 'next' | 'todo' | 'skipped'
   superset?: boolean
   onDoNext?: () => void
+  /** Drop this exercise for today (asks first). */
+  onSkip?: () => void
 }
 
 /** One clock drives every figure, so a grid of demos costs one animation frame loop. */
@@ -32,6 +34,7 @@ const STATUS: Record<NonNullable<MoveItem['status']>, [string, string]> = {
   now: ['Now', 'tag added'],
   next: ['Up next', 'tag superset'],
   todo: ['', ''],
+  skipped: ['Skipped', 'tag moved'],
 }
 
 /** Every exercise in a session animating side by side. */
@@ -41,6 +44,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
   focus: number | null; onFocus: (i: number) => void; onUnfocus: () => void
 }) {
   const u = useLoop()
+  const [asking, setAsking] = useState<number | null>(null)
   const setFocus = (i: number | null) => (i == null ? onUnfocus() : onFocus(i))
   const f = focus != null && focus >= 0 && focus < items.length ? items[focus] : null
   const fx = f ? exercise(f.slot.exerciseId) : null
@@ -76,7 +80,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
           const [label, cls] = STATUS[it.status ?? 'todo']
           const phase = (u + i * 0.17) % 1
           return (
-            <div key={`${ex.id}-${i}`} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: it.status === 'done' ? 0.55 : 1, outline: focus === i ? '2px solid var(--accent)' : it.status === 'now' ? '2px solid rgba(200,242,90,0.6)' : undefined }}>
+            <div key={`${ex.id}-${i}`} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: it.status === 'done' || it.status === 'skipped' ? 0.55 : 1, outline: focus === i ? '2px solid var(--accent)' : it.status === 'now' ? '2px solid rgba(200,242,90,0.6)' : undefined }}>
               <button onClick={() => (focus === i ? setFocus(null) : focus != null ? onFocus(i) : setFocus(i))} aria-label={`Show ${ex.name} larger`} style={{ padding: 0, border: 0, background: 'var(--demo-bg)', position: 'relative' }}>
                 <svg viewBox="100 20 280 280" aria-hidden="true" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1' }}>
                   {drawDemo(ex, phase)}
@@ -87,7 +91,16 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
               <div style={{ padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25 }}>{ex.name}</div>
                 <div className="small muted">{it.slot.sets} × {it.slot.repMin === it.slot.repMax ? it.slot.repMin : `${it.slot.repMin}–${it.slot.repMax}`}{it.load != null ? ` · ${formatLoad(ex.load, settings, it.load)}` : ''}</div>
-                {it.onDoNext && <button className="btn accent-outline" style={{ minHeight: 36, fontSize: 13, marginTop: 'auto' }} onClick={it.onDoNext}>Do next</button>}
+                {it.onDoNext && asking !== i && <button className="btn accent-outline" style={{ minHeight: 36, fontSize: 13, marginTop: 'auto' }} onClick={it.onDoNext}>Do next</button>}
+                {it.onSkip && (asking === i
+                  ? <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 'auto' }}>
+                      <div className="small">Skip it today?</div>
+                      <div className="row" style={{ gap: 4 }}>
+                        <button className="btn accent-outline" style={{ flex: 1, minHeight: 36, fontSize: 13, padding: '0 6px' }} onClick={() => { setAsking(null); it.onSkip?.() }}>Skip</button>
+                        <button className="btn" style={{ flex: 1, minHeight: 36, fontSize: 13, padding: '0 6px' }} onClick={() => setAsking(null)}>Keep</button>
+                      </div>
+                    </div>
+                  : <button className="btn ghost" style={{ minHeight: 36, fontSize: 13, marginTop: it.onDoNext ? 0 : 'auto' }} onClick={() => setAsking(i)}>Skip today</button>)}
               </div>
             </div>
           )

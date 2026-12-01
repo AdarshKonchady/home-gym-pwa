@@ -27,7 +27,48 @@ export function warmupsFor(plan: SessionPlan, exerciseId: string): { pct: number
   return [{ pct: 0.6, reps: 5 }]
 }
 
-export function buildSteps(plan: SessionPlan): Step[] {
+type RestStep = Extract<Step, { kind: 'rest' }>
+/** When two rests end up side by side, the longer kind wins. */
+const REST_RANK: Record<RestStep['reason'], number> = { warmup: 0, switch: 1, set: 2, transition: 3, walk: 4 }
+
+/** Rests that end up side by side become one, and the list never ends on a rest. */
+function tidyRests(steps: Step[]): Step[] {
+  const out: Step[] = []
+  for (const s of steps) {
+    const prev = out[out.length - 1]
+    if (s.kind === 'rest' && prev?.kind === 'rest') {
+      if (REST_RANK[s.reason] > REST_RANK[prev.reason]) out[out.length - 1] = s
+      continue
+    }
+    out.push(s)
+  }
+  while (out[out.length - 1]?.kind === 'rest') out.pop()
+  return out
+}
+
+const skips = (s: Step, id: string) => s.kind !== 'rest' && s.slot.exerciseId === id
+
+/** A superset whose partner was skipped goes back to the full rest of the exercise that's left. */
+function soloRests(steps: Step[], plan: SessionPlan, skipped: string[], from = 0): Step[] {
+  return steps.map((s, i) => {
+    const prev = steps[i - 1]
+    if (i < from || s.kind !== 'rest' || s.reason !== 'set' || prev?.kind !== 'work') return s
+    const items = plan.blocks[prev.block]?.items ?? []
+    const alone = items.length > 1 && items.every((x) => x.exerciseId === prev.slot.exerciseId || skipped.includes(x.exerciseId))
+    return alone && prev.slot.restSec > s.sec ? { ...s, sec: prev.slot.restSec } : s
+  })
+}
+
+/** The workout's steps, leaving out any exercise skipped today. */
+export function buildSteps(plan: SessionPlan, skipped: string[] = []): Step[] {
+  const all = allSteps(plan)
+  if (!skipped.length) return all
+  const kept = tidyRests(all.filter((s) => !skipped.some((id) => skips(s, id))))
+  while (kept[0]?.kind === 'rest' && kept[0].reason !== 'walk') kept.shift()
+  return soloRests(kept, plan, skipped)
+}
+
+function allSteps(plan: SessionPlan): Step[] {
   const steps: Step[] = []
   if (plan.walkSec) steps.push({ kind: 'rest', sec: plan.walkSec, reason: 'walk' })
   plan.blocks.forEach((b, bi) => {
@@ -73,6 +114,8 @@ export interface ActiveSession {
   finished?: boolean
   /** Micro weights per handle this workout's PowerBlock weights were fitted to (missing on workouts saved before that). */
   handles?: number | null
+  /** Exercises skipped today; sets already logged for them stay logged. */
+  skipped?: string[]
 }
 
 const KEY = 'active-session'
@@ -139,11 +182,13 @@ export async function finishSession(a: ActiveSession, settings: Settings, pain?:
   await db.transaction('rw', [db.sessions, db.sets, db.progress, db.carry, db.kv], async () => {
     if (pain != null) await db.kv.put({ key: 'painLog', value: [...(await painLog()), { at: Date.now(), pain, dayId: a.plan.dayId, when: 'after', sessionId: a.sessionId }].slice(-200) })
     if (a.logs.length) await db.sets.bulkAdd(a.logs)
-    await db.sessions.update(a.sessionId, { endedAt: Date.now() })
+    await db.sessions.update(a.sessionId, { endedAt: Date.now(), ...(a.skipped?.length ? { skipped: a.skipped } : {}) })
     const done = new Set(a.logs.map((l) => l.exerciseId))
+    // a skipped exercise keeps its weights: skipping is not a failed session
+    const skipped = new Set(a.skipped ?? [])
     // a warm-up is logged but never changes your training weights
     if (!isWarmupOnly(a.plan.dayId)) for (const b of a.plan.blocks) for (const slot of b.items) {
-      if (!done.has(slot.exerciseId)) continue
+      if (!done.has(slot.exerciseId) || skipped.has(slot.exerciseId)) continue
       const logs = a.logs.filter((l) => l.exerciseId === slot.exerciseId)
       const prev = await targetFor(slot, settings)
       const next = care && pain != null ? afterCare(prev, slot, logs, settings, pain, currentCarePhase())
@@ -258,9 +303,51 @@ export function doNext(a: ActiveSession, block: number): ActiveSession {
   const rest = order.filter((i) => !started.has(i) && i !== block)
   const blocks = [...done, block, ...rest].map((i) => a.plan.blocks[i])
   const plan = { ...a.plan, blocks }
-  const steps = buildSteps(plan)
+  const steps = buildSteps(plan, a.skipped)
   const first = steps.findIndex((s) => s.kind !== 'rest' && s.block === done.length)
   const onRest = a.steps[a.idx]?.kind === 'rest'
   const idx = onRest && first > 0 ? first - 1 : first
   return { ...a, plan, steps, idx, restEndsAt: onRest && first > 0 ? a.restEndsAt : null, restPausedMs: onRest && first > 0 ? a.restPausedMs : null }
+}
+
+/** Work sets of an exercise still ahead today. */
+export function setsLeft(a: ActiveSession, exerciseId: string): number {
+  return a.steps.slice(a.idx).filter((s) => s.kind === 'work' && s.slot.exerciseId === exerciseId).length
+}
+
+/** True once nothing is left to do (for example after skipping the last exercise). */
+export const allDone = (a: ActiveSession) => a.idx >= a.steps.length
+
+/**
+ * Drop what's left of an exercise from today's workout. Sets already logged stay logged,
+ * a superset partner carries on by itself, and the rests around it close up.
+ */
+export function skipExercise(a: ActiveSession, exerciseId: string): ActiveSession {
+  const skipped = [...new Set([...(a.skipped ?? []), exerciseId])]
+  const cur = a.steps[a.idx]
+  if (!cur) return { ...a, skipped }
+  const head = a.steps.slice(0, a.idx)
+  const tail = tidyRests(a.steps.slice(a.idx).filter((s) => !skips(s, exerciseId)))
+  if (cur.kind !== 'rest' && skips(cur, exerciseId)) while (tail[0]?.kind === 'rest') tail.shift()
+  const steps = soloRests([...head, ...tail], a.plan, skipped, a.idx)
+  let { restEndsAt, restPausedMs, notice } = a
+  const now = steps[a.idx]
+  if (cur.kind === 'rest') {
+    if (now?.kind === 'rest' && now !== cur) {
+      // after a set of an exercise that carries on, the longer rest applies (a superset partner's full rest);
+      // after the skipped exercise's own warm-up or set, the rest already running stays as it is
+      const prev = a.steps[a.idx - 1]
+      if (!prev || prev.kind === 'rest' || prev.slot.exerciseId === exerciseId) steps[a.idx] = cur
+      else {
+        const more = (now.sec - cur.sec) * 1000
+        if (restEndsAt != null) restEndsAt += more
+        if (restPausedMs != null) restPausedMs = Math.max(1000, restPausedMs + more)
+      }
+    }
+  } else if (skips(cur, exerciseId)) {
+    restEndsAt = null
+    restPausedMs = null
+    notice = undefined
+  }
+  return { ...a, skipped, steps, restEndsAt, restPausedMs, notice }
 }

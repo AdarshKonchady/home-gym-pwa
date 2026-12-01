@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { day } from './domain/program'
 import { fitSession } from './domain/timefit'
-import { buildSteps, canReorder, doNext, remainingBlocks, type ActiveSession } from './session'
+import { allDone, buildSteps, canReorder, doNext, remainingBlocks, setsLeft, skipExercise, type ActiveSession, type Step } from './session'
 
 function session(minutes = 60): ActiveSession {
   const plan = fitSession(day('upper-a'), minutes)
@@ -36,5 +36,68 @@ describe('reordering during a session', () => {
     expect(b.restEndsAt).toBe(12345)
     const next = b.steps[b.idx + 1]
     expect(next.kind === 'work' && next.slot.exerciseId).toBe('dips')
+  })
+})
+
+const ids = (steps: Step[]) => steps.flatMap((s) => (s.kind === 'rest' ? [] : [s.slot.exerciseId]))
+const firstSet = (a: ActiveSession, id: string) => a.steps.findIndex((s) => s.kind === 'work' && s.slot.exerciseId === id)
+
+describe('skipping an exercise during a session', () => {
+  it('drops its sets, goes straight to the next exercise and notes the skip', () => {
+    const a = session()
+    const at = firstSet(a, 'lateral-raise')
+    const b = skipExercise({ ...a, idx: at }, 'lateral-raise')
+    expect(ids(b.steps)).not.toContain('lateral-raise')
+    expect(b.skipped).toEqual(['lateral-raise'])
+    expect(b.idx).toBe(at)
+    const now = b.steps[b.idx]
+    expect(now.kind === 'work' && now.slot.exerciseId).toBe('ez-curl')
+    expect(b.steps.slice(0, at)).toEqual(a.steps.slice(0, at))
+  })
+  it('never leaves two rests in a row or a rest at the end', () => {
+    const a = session()
+    for (const id of ['db-bench', 'lateral-raise', 'db-row', 'dips']) {
+      const b = skipExercise(a, id)
+      b.steps.forEach((s, i) => expect(s.kind === 'rest' && b.steps[i + 1]?.kind === 'rest').toBe(false))
+      expect(b.steps[b.steps.length - 1].kind).not.toBe('rest')
+    }
+  })
+  it('keeps the sets already logged and the sets already done', () => {
+    const a = session()
+    const at = firstSet(a, 'lateral-raise') + 2
+    const logs = [{ sessionId: 1, exerciseId: 'lateral-raise', setIndex: 0, load: 10, reps: 15, rir: 2, at: 1 }]
+    const b = skipExercise({ ...a, idx: at, logs }, 'lateral-raise')
+    expect(b.logs).toEqual(logs)
+    expect(b.steps.slice(0, at)).toEqual(a.steps.slice(0, at))
+    expect(setsLeft(b, 'lateral-raise')).toBe(0)
+  })
+  it('a superset partner carries on alone with its own full rest', () => {
+    const a = session()
+    const b = skipExercise({ ...a, idx: firstSet(a, 'db-shoulder-press') }, 'db-shoulder-press')
+    const left = b.steps.slice(b.idx)
+    expect(left.filter((s) => s.kind === 'work' && s.slot.exerciseId === 'db-row')).toHaveLength(3)
+    const rest = left[1]
+    expect(rest.kind === 'rest' && rest.reason).toBe('set')
+    expect(rest.kind === 'rest' && rest.sec).toBe(120)
+  })
+  it('skipping from a rest keeps that rest, longer when the superset partner now rests alone', () => {
+    const a = session()
+    const sw = firstSet(a, 'db-shoulder-press') + 1
+    expect(a.steps[sw]).toMatchObject({ kind: 'rest', reason: 'switch' })
+    const b = skipExercise({ ...a, idx: sw, restEndsAt: 50_000 }, 'db-row')
+    expect(b.steps[b.idx]).toMatchObject({ kind: 'rest', reason: 'set', sec: 120 })
+    expect(b.restEndsAt).toBe(50_000 + 105_000)
+    const next = b.steps[b.idx + 1]
+    expect(next.kind === 'work' && next.slot.exerciseId).toBe('db-shoulder-press')
+  })
+  it('skipping the last exercise ends the workout', () => {
+    const a = session()
+    const b = skipExercise({ ...a, idx: firstSet(a, 'dips') }, 'dips')
+    expect(allDone(b)).toBe(true)
+  })
+  it('reordering afterwards does not bring a skipped exercise back', () => {
+    const a = skipExercise(session(), 'lateral-raise')
+    expect(ids(doNext(a, 5).steps)).not.toContain('lateral-raise')
+    expect(ids(buildSteps(a.plan, ['lateral-raise']))).not.toContain('lateral-raise')
   })
 })
