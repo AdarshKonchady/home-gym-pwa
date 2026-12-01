@@ -183,6 +183,34 @@ export function formatLoad(kind: LoadKind, s: Settings, load: number): string {
   }
 }
 
+/** PowerBlock Elite EXP colour rails (Stage 1): each rail gives its base weight, +2.5 lb per micro weight in the handle (up to 2). */
+const PB_RAILS: { base: number; colour: string; nth: string }[] = [
+  { base: 15, colour: 'black', nth: '1st' }, { base: 25, colour: 'white', nth: '2nd' },
+  { base: 35, colour: 'purple', nth: '3rd' }, { base: 45, colour: 'green', nth: '4th' },
+]
+export interface PbSetup { pin: string; micro: number | null }
+
+/** Where the selector pin goes and how many 2.5 lb micro weights go in each handle for a PowerBlock weight. */
+export function powerblockSetup(load: number): PbSetup {
+  if (load <= 10) return { pin: 'out (handle only)', micro: Math.max(0, Math.round((load - 5) / 2.5)) }
+  if (load > 50) return { pin: `at ${load} lb on the handle's chart`, micro: null }
+  const rail = [...PB_RAILS].reverse().find((r) => load >= r.base) ?? PB_RAILS[0]
+  return { pin: `in the ${rail.colour} rail (${rail.nth})`, micro: Math.round((load - rail.base) / 2.5) }
+}
+
+/** Plain steps to go from one PowerBlock weight to another (from = null when they're not set yet). */
+export function powerblockSteps(from: number | null, to: number): string[] {
+  const a = from == null ? null : powerblockSetup(from)
+  const b = powerblockSetup(to)
+  const out: string[] = []
+  if (!a || a.pin !== b.pin) out.push(`Selector pin ${b.pin}`)
+  if (b.micro != null && (!a || a.micro !== b.micro)) {
+    out.push(b.micro === 0 ? 'Take the micro weights out of each handle' : `${b.micro} micro weight${b.micro > 1 ? 's' : ''} in each handle${a?.micro != null && a.micro !== b.micro ? ` (${b.micro > a.micro ? 'add' : 'remove'} ${Math.abs(b.micro - a.micro)})` : ''}`)
+  }
+  if (!out.length) out.push('Same setting as now')
+  return out
+}
+
 /** What to set up before the set: PowerBlock setting or plates. */
 export function setupHint(kind: LoadKind, s: Settings, load: number, ex?: Pick<Exercise, 'pattern'>): string {
   switch (kind) {

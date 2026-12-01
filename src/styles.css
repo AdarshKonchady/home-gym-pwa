@@ -158,3 +158,5 @@ main h1:focus { outline: none; }
 .tempo-stat { text-align: center; padding: 10px 8px; }
 .tempo-stat .big-num { font-size: 46px; font-variant-numeric: tabular-nums; }
 .tempo-stat .big-num small { font-size: 20px; color: var(--muted); }
+.change-card { border-color: rgba(255, 159, 69, 0.5); }
+.change-card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { calibrate } from '../domain/calibrate'
-import { effectiveLoad, formatLoad, setupHint, snapLoad, stepDown, stepUp, swapFits } from '../domain/equipment'
+import { effectiveLoad, formatLoad, powerblockSteps, setupHint, snapLoad, stepDown, stepUp, swapFits } from '../domain/equipment'
+import { setupChange, warmLoadOf, type SetupChange } from '../domain/setup'
 import { exercise, hasExercise } from '../domain/exercises'
 import { day, isCareDay } from '../domain/program'
 import type { Settings, Slot } from '../domain/types'
@@ -33,9 +34,26 @@ export function shareWords(r: number): string {
   return 'the same'
 }
 
-const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => {
-  const ex = exercise(st.slot.exerciseId)
-  return snapLoad(ex.load, settings, (a.loads[ex.id] ?? ex.startLoad) * st.pct)
+const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => warmLoadOf(exercise(st.slot.exerciseId), st.pct, a.loads, settings)
+
+/** How to get the equipment to the next weight: the PowerBlock pin and micro weights, or the plates. */
+function changeSteps(c: SetupChange, ex: ReturnType<typeof exercise>, settings: Settings): string[] {
+  if (c.key === 'powerblock') return powerblockSteps(c.from, c.to)
+  return [setupHint(ex.load, settings, c.to, ex)]
+}
+const KEY_NAME: Record<SetupChange['key'], string> = { powerblock: 'PowerBlocks', bar: 'barbell', ezbar: 'EZ bar', handle: 'dumbbell handles', leg: 'leg attachment' }
+
+/** "Change the PowerBlocks" card: from and to, and what to move. */
+function ChangeCard({ c, ex, settings }: { c: SetupChange; ex: ReturnType<typeof exercise>; settings: Settings }) {
+  const fmt = (v: number) => formatLoad(ex.load, settings, v)
+  return (
+    <div className="card change-card">
+      <div className="small" style={{ color: 'var(--rest)', fontWeight: 600 }}>{c.from == null ? `Set up the ${KEY_NAME[c.key]}` : `Change the ${KEY_NAME[c.key]}`}</div>
+      <div className="big-num" style={{ fontSize: 34, margin: '6px 0' }}>{c.from == null ? fmt(c.to) : <>{fmt(c.from)} <span className="muted">→</span> {fmt(c.to)}</>}</div>
+      <ul>{changeSteps(c, ex, settings).map((t) => <li key={t}>{t}</li>)}</ul>
+      {c.key === 'powerblock' && <div className="small muted" style={{ marginTop: 4 }}>Both dumbbells. Micro weights are the 2.5 lb pieces inside the handle.</div>}
+    </div>
+  )
 }
 
 export function Player({ active: a, setActive, settings, view, sheet, focus }: {
@@ -211,13 +229,17 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const [logging, setLogging] = useState(false)
   const [t0, setT0] = useState(() => performance.now())
   const load = a.loads[ex.id]
+  // when the weights must be changed first, the set waits until they say it's done
+  const [change] = useState(() => setupChange(a.steps, a.idx, a.loads, a.logs, settings))
+  const [waiting, setWaiting] = useState(change != null)
+  const gate = waiting && change ? { ...change, to: load ?? change.to } : null
 
   // one clock drives the figure, the big word, the phase bar, the beeps and the voice
   const sides = ex.perSide ? 2 : 1
   const order: TempoOrder = tempoOf(ex.demo) === 'lift' ? 'lift' : 'lower'
   const segs = useMemo(() => tempoSegs(order, fast), [order, fast])
   const workSec = hold ? goal : setSecOf(segs, goal, sides)
-  const now = useFrameClock(!logging)
+  const now = useFrameClock(!logging && !waiting)
   const t = (now - t0) / 1000
   const st = tempoAt(t, segs, order, goal, sides)
   const setSec = Math.min(workSec, Math.max(0, t - READY_SEC))
@@ -226,10 +248,14 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const holdLeft = Math.ceil(goal - setSec)
   const ready = stage === 'intro' || stage === 'count'
 
-  useEffect(() => {
+  const announce = () => {
     if (press) say(`Hold. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. Press at about seventy percent for ${numberWord(goal)} seconds.`)
     else if (hold) say(`${ex.name}. ${numberWord(goal)} seconds.`)
     else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps${sides > 1 ? ' each side' : ''}.`)
+  }
+  useEffect(() => {
+    if (gate) say(`Change weights. ${spokenLoad(formatLoad(ex.load, settings, gate.to))}. Tap when they're set.`)
+    else announce()
     // announce once per set
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -237,7 +263,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const spoken = useRef('')
   const beeped = useRef('')
   useEffect(() => {
-    if (logging) return
+    if (logging || waiting) return
     // words lead their beat slightly; beeps land on it
     const tv = t + VOICE_LEAD
     let vKey: string
@@ -279,6 +305,19 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   }, [stage, logging])
 
   const startNow = () => setT0(performance.now() - READY_SEC * 1000)
+  const weightsSet = () => {
+    setWaiting(false)
+    announce()
+    setT0(performance.now())
+  }
+  /** Back to the 3-2-1 count, from any point in the set. */
+  const restart = () => {
+    stopSpeaking()
+    spoken.current = ''
+    beeped.current = ''
+    setLogging(false)
+    setT0(performance.now() - INTRO_SEC * 1000)
+  }
   const stopEarly = () => {
     stopSpeaking()
     if (hold && setSec > 0 && setSec < goal) setReps(Math.floor(setSec))
@@ -341,6 +380,23 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   )
   const demo = <Demo demo={ex.demo} ex={ex} at={hold ? undefined : st.u} detail={view === 'details' || logging} crop={view === 'focus' && !logging} label={`Animated demo: ${ex.name}`} />
 
+  if (gate) {
+    return (
+      <>
+        {title(null)}
+        {swapCard}
+        <ChangeCard c={gate} ex={ex} settings={settings} />
+        <div className="demo">{demo}</div>
+        {!hold && <div className="stepper">
+          <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
+          <div className="val" style={{ fontSize: 16 }}>{formatLoad(ex.load, settings, load)}</div>
+          <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight' || stepUp(ex.load, settings, load) <= load}>+</button>
+        </div>}
+        <ActionBar label="Weights set, start" icon={<IconCheck />} onClick={weightsSet} />
+      </>
+    )
+  }
+
   if (!logging && view === 'focus') {
     return (
       <>
@@ -362,7 +418,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         </div>
         {ready
           ? <ActionBar label="Start now" onClick={startNow} />
-          : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} />}
+          : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} secondary={<button className="btn" style={{ flex: 1 }} onClick={restart}>Restart set</button>} />}
       </>
     )
   }
@@ -408,7 +464,9 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           <div className="small muted" style={{ marginTop: 2 }}>{logging ? 'Log the set below' : beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>
           <div className="small muted">{workoutLeft}</div>
         </div>
-        {ready && !logging && <button className="chip" onClick={startNow} style={{ fontWeight: 600 }}>Start now</button>}
+        {ready && !logging
+          ? <button className="chip" onClick={startNow} style={{ fontWeight: 600 }}>Start now</button>
+          : <button className="chip" onClick={restart} style={{ fontWeight: 600 }} aria-label="Restart the set timer">Restart</button>}
       </div>
 
       {!hold && <div className="between">
@@ -479,8 +537,9 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
   const label = formatLoad(ex.load, settings, load)
   const work = a.loads[ex.id] ?? ex.startLoad
   const share = effectiveLoad(ex.load, settings, load) / (effectiveLoad(ex.load, settings, work) || 1)
+  const [change] = useState(() => setupChange(a.steps, a.idx, a.loads, a.logs, settings))
   useEffect(() => {
-    say(`Warm up. ${numberWord(step.reps)} easy reps at ${spokenLoad(label)}.`)
+    say(`Warm up. ${change ? 'Set the weights first. ' : ''}${numberWord(step.reps)} easy reps at ${spokenLoad(label)}.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
@@ -499,7 +558,7 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
           <div className="big-num" style={{ fontSize: 30, marginTop: 4 }}>{label} × {step.reps}</div>
         </div>
       </div>
-      <div className="card small muted">{setupHint(ex.load, settings, load, ex)}</div>
+      {change ? <ChangeCard c={change} ex={ex} settings={settings} /> : <div className="card small muted">{setupHint(ex.load, settings, load, ex)}</div>}
       <ActionBar label="Warm-up done" icon={<IconCheck />} onClick={onDone} />
     </>
   )
@@ -516,11 +575,13 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const finished = useRef(false)
   const spoke10 = useRef(false)
   const nexName = nw ? exercise(nw.slot.exerciseId).name.split(' (')[0] : ''
+  const nextChange = nw ? setupChange(a.steps, a.steps.indexOf(nw), a.loads, a.logs, settings) : null
   useEffect(() => {
-    if (a.notice) say(a.notice.replace(/ — /, '. ').replace(/:/, '.'))
-    else if (step.reason === 'switch') say(`Switch. ${nexName}.`)
+    const swap = nextChange && nw ? ` Change weights to ${spokenLoad(formatLoad(exercise(nw.slot.exerciseId).load, settings, nextChange.to))}.` : ''
+    if (a.notice) say(a.notice.replace(/ — /, '. ').replace(/:/, '.') + swap)
+    else if (step.reason === 'switch') say(`Switch. ${nexName}.${swap}`)
     else if (step.reason === 'walk') say(`Warm up with a brisk walk on the treadmill. Then ${nexName}.`)
-    else say(`Rest. Next, ${nexName || 'finish'}.`)
+    else say(`Rest. Next, ${nexName || 'finish'}.${swap}`)
     return () => stopSpeaking()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -571,6 +632,7 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
               <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>
             </div>
           </div>
+          {nextChange && <ChangeCard c={nextChange} ex={nex} settings={settings} />}
         </>
       )}
       <ActionBar label={step.reason === 'switch' ? `Start ${shortName} now` : step.reason === 'walk' ? 'Done walking' : 'Skip rest'} onClick={() => { finished.current = true; onDone() }}
