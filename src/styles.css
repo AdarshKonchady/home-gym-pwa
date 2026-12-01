@@ -46,6 +46,11 @@ a { color: var(--accent); }
 
 .app { max-width: 480px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
 .screen { flex: 1; display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 20px 16px; gap: 12px; }
+/* Workout screens fit one phone screen: the picture or timer gives up room, and only a very small screen scrolls */
+.screen.player { height: 100dvh; overflow-y: auto; }
+.demo.fill { flex: 1 1 0; min-height: 5.5rem; max-height: calc(min(100vw - 40px, 440px) * 2 / 3 + 3.5rem); display: flex; flex-direction: column; }
+.demo.fill > svg { flex: 1 1 0; min-height: 0; height: 100%; }
+.ring-box { flex: 1 1 0; min-height: 10rem; max-height: calc(15rem + 18px); padding: 14px 0 4px; container-type: size; display: flex; align-items: center; justify-content: center; }
 .scroll { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 
 .eyebrow { font-size: 0.9375rem; color: var(--muted); font-weight: 500; }
@@ -151,10 +156,13 @@ main h1:focus { outline: none; }
 .muscle-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 
 /* Tempo screen: one big word in the phase's colour (--pc), readable from a bench a couple of metres away */
-.tempo-focus { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--pc, var(--text)) 18%, transparent), transparent 64%); }
-.tempo-word { font-family: var(--head); font-weight: 700; font-size: clamp(3rem, 17vw, 5.25rem); line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
-.tempo-word.small-word { font-size: 1.875rem; text-align: left; text-transform: none; letter-spacing: 0; }
-.tempo-fig { width: 100%; max-width: clamp(140px, calc(100dvh - 36rem), 230px); }
+.tempo-focus { flex: 1 1 0; container-type: inline-size; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--pc, var(--text)) 18%, transparent), transparent 64%); }
+.tempo-word { font-family: var(--head); font-weight: 700; font-size: min(5.25rem, calc(145cqi / var(--len, 6)), 10dvh); white-space: nowrap; line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
+.tempo-word.small-word { font-size: 1.875rem; white-space: normal; text-align: left; text-transform: none; letter-spacing: 0; }
+/* the tempo figure takes the room that is left, so the whole set screen fits */
+.fig-box { flex: 1 1 0; min-height: 6rem; max-height: 300px; width: 100%; container-type: size; display: flex; justify-content: center; }
+.fig-box > .tempo-fig { height: 100cqh; aspect-ratio: 260 / 292; max-width: 100%; }
+.fig-box > .tempo-fig svg { height: 100%; }
 .phase-bar { position: relative; display: flex; gap: 3px; height: 12px; }
 .phase-bar i { border-radius: 4px; transition: background 0.2s; }
 .phase-bar b { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
