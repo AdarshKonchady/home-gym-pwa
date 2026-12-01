@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Figure prototype</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b0e13; --card: #161b22; --line: #262d36; --text: #f2f4f7; --muted: #9ba3ae; --accent: #c8f25a; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Inter, system-ui, sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 6px 0 0; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .note { color: var(--muted); font-size: .9rem; }
+  .group { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; height: 104px; }
+  .group b { padding-left: 16px; font-size: 1.1rem; }
+  .group canvas { height: 104px; width: 200px; }
+  .ex { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .ex canvas { width: 100%; aspect-ratio: 3 / 2; display: block; background: #1b222c; }
+  .ex div { padding: 10px 14px; display: flex; justify-content: space-between; }
+  .phase { color: var(--accent); font-weight: 700; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<main>
+  <h1>Figure prototype</h1>
+  <div class="note">A test page for a 3D human figure, not part of the app yet. Bright green is the working muscle, faint green is helping.</div>
+  <h2>Muscle groups</h2>
+  <div id="groups"></div>
+  <h2>Exercises</h2>
+  <div class="ex"><canvas id="ex0"></canvas><div><span>Dumbbell curl</span><span class="phase" id="ph0"></span></div></div>
+  <div class="ex"><canvas id="ex1"></canvas><div><span>Dumbbell bench press</span><span class="phase" id="ph1"></span></div></div>
+  <div class="ex"><canvas id="ex2"></canvas><div><span>Goblet squat</span><span class="phase" id="ph2"></span></div></div>
+  <div class="note">Body: MakeHuman base mesh (CC0). Rendered with three.js.</div>
+</main>
+<script type="module">
+import * as THREE from 'three'
+
+const data = await (await fetch('./body.json')).json()
+const NB = data.bones.length
+const B = Object.fromEntries(data.bones.map((b, i) => [b.name, i]))
+const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2])
+
+// ---- muscle regions from the rest pose: dominant bone, surface normal and height
+const geo0 = new THREE.BufferGeometry()
+geo0.setAttribute('position', new THREE.Float32BufferAttribute(data.pos, 3))
+geo0.setIndex(data.idx)
+geo0.computeVertexNormals()
+const P = geo0.attributes.position, N = geo0.attributes.normal
+const nv = P.count
+const region = new Array(nv)
+const head = (n) => data.bones[B[n]].head
+const yChestTop = head('neck01')[1] - 0.3, yChestBot = head('spine02')[1] + 0.15
+const yWaist = head('spine04')[1] + 0.2, yCrotch = head('upperleg02.L')[1] - 0.9
+for (let i = 0; i < nv; i++) {
+  const bn = data.bones[data.si[i * 4]].name
+  const x = P.getX(i), y = P.getY(i), nz = N.getZ(i), nx = N.getX(i)
+  const ax = Math.abs(x)
+  let r = 'skin'
+  if (bn.startsWith('shoulder01') || (bn.startsWith('upperarm01') && y > head('upperarm01.L')[1] - 0.55)) r = nz < -0.35 ? 'reardelts' : 'shoulders'
+  else if (bn.startsWith('upperarm')) r = nz > 0.05 || (nz > -0.25 && Math.sign(nx) !== Math.sign(x)) ? 'biceps' : 'triceps'
+  else if (bn.startsWith('lowerarm') || bn.startsWith('wrist')) r = 'forearms'
+  else if (bn.startsWith('upperleg') && y < yCrotch) r = nz > -0.15 ? 'quads' : 'hamstrings'
+  else if (bn.startsWith('lowerleg')) r = nz < -0.1 && y > head('lowerleg02.L')[1] - 0.6 ? 'calves' : 'skin'
+  else if (bn.startsWith('neck') || bn === 'head' || bn.startsWith('foot')) r = 'skin'
+  else {
+    // torso and hips
+    if (y < yWaist) r = nz < -0.05 ? 'glutes' : 'trunks'
+    else if (nz > 0.2 && y > yChestBot && y < yChestTop && ax < head('shoulder01.L')[0] + 0.2) r = 'chest'
+    else if (nz > 0.2 && y <= yChestBot) r = 'abs'
+    else if (nz < -0.1 || Math.abs(nx) > 0.75) r = 'back'
+  }
+  if (r === 'glutes' && y < yCrotch - 0.2) r = 'hamstrings'
+  region[i] = r
+}
+
+const BASE = new THREE.Color('#a7afba'), TRUNK = new THREE.Color('#2b3340'), ACC = new THREE.Color('#c8f25a')
+function paint(geo, shade, effort) {
+  const col = geo.attributes.color
+  const c = new THREE.Color()
+  for (let i = 0; i < nv; i++) {
+    const r = region[i]
+    const s = shade[r] ?? (r === 'reardelts' ? shade.shoulders && 'help' : null)
+    c.copy(r === 'trunks' || (r === 'glutes' && !shade.glutes) ? TRUNK : BASE)
+    if (s === 'work') c.lerp(ACC, 0.45 + 0.5 * effort)
+    else if (s === 'help') c.lerp(ACC, 0.3)
+    col.setXYZ(i, c.r, c.g, c.b)
+  }
+  col.needsUpdate = true
+}
+
+// ---- a skinned figure
+function figure() {
+  const geo = geo0.clone()
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.si, 4))
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.sw, 4))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(nv * 3), 3))
+  const bones = data.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; return o })
+  data.bones.forEach((b, i) => {
+    const p = V3(b.head)
+    if (b.parent >= 0) { p.sub(V3(data.bones[b.parent].head)); bones[b.parent].add(bones[i]) }
+    bones[i].position.copy(p)
+  })
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.08 })
+  const mesh = new THREE.SkinnedMesh(geo, mat)
+  mesh.add(bones[0])
+  mesh.bind(new THREE.Skeleton(bones))
+  const holder = new THREE.Group()
+  holder.add(mesh)
+  return { geo, bones, mesh, holder }
+}
+
+// Point bones along body-space directions. dirs: { boneName: [x,y,z] }; others follow their parent.
+const rest = data.bones.map((b) => V3(b.tail).sub(V3(b.head)).normalize())
+function pose(f, dirs) {
+  const body = []
+  data.bones.forEach((b, i) => {
+    const pq = b.parent >= 0 ? body[b.parent] : new THREE.Quaternion()
+    const d = dirs[b.name]
+    body[i] = d ? new THREE.Quaternion().setFromUnitVectors(rest[i], new THREE.Vector3(...d).normalize()) : pq.clone()
+    f.bones[i].quaternion.copy(pq.clone().invert().multiply(body[i]))
+  })
+}
+const both = (o, name, d) => { o[name + '.L'] = d; o[name + '.R'] = [-d[0], d[1], d[2]]; return o }
+const arm = (o, up, fore) => { for (const n of ['upperarm01', 'upperarm02']) both(o, n, up); for (const n of ['lowerarm01', 'lowerarm02', 'wrist']) both(o, n, fore); return o }
+const leg = (o, thigh, shin) => { for (const n of ['upperleg01', 'upperleg02']) both(o, n, thigh); for (const n of ['lowerleg01', 'lowerleg02']) both(o, n, shin); return o }
+const lerpA = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+
+function dumbbell() {
+  const g = new THREE.Group()
+  const m = new THREE.MeshStandardMaterial({ color: '#3c4452', roughness: 0.5, metalness: 0.4 })
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 16), new THREE.MeshStandardMaterial({ color: '#b0bac6', metalness: 0.8, roughness: 0.3 }))
+  g.add(bar)
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), m); w.position.y = s * 0.85; g.add(w) }
+  return g
+}
+function holdDumbbells(f, axis) {
+  for (const s of ['L', 'R']) {
+    const w = f.bones[B['wrist.' + s]]
+    const d = dumbbell()
+    d.position.set(0, 0.55, 0.05)
+    if (axis === 'x') d.rotation.z = Math.PI / 2
+    w.add(d)
+  }
+}
+
+function stage(canvas, w, h) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+  r.setPixelRatio(Math.min(2, devicePixelRatio))
+  r.setSize(w, h, false)
+  r.outputColorSpace = THREE.SRGBColorSpace
+  r.toneMapping = THREE.ACESFilmicToneMapping
+  const scene = new THREE.Scene()
+  scene.add(new THREE.HemisphereLight('#dfe8ff', '#1a1f27', 1.1))
+  const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(6, 10, 9); scene.add(key)
+  const rim = new THREE.DirectionalLight('#8ec5ff', 2.2); rim.position.set(-8, 6, -9); scene.add(rim)
+  const fill = new THREE.DirectionalLight('#ffe2c8', 0.6); fill.position.set(-6, -2, 8); scene.add(fill)
+  return { r, scene }
+}
+
+// ---- muscle-group cards: one renderer, copied into each card
+const GROUPS = [
+  ['Chest', { chest: 'work', shoulders: 'help' }, 0.35, 5.2, 4.2, 2.8],
+  ['Back', { back: 'work', reardelts: 'help' }, Math.PI + 0.35, 4.2, 4.6, 3.4],
+  ['Legs', { quads: 'work', hamstrings: 'work', calves: 'help' }, 0.55, -3.2, 8.5, 6.5],
+  ['Glutes', { glutes: 'work', hamstrings: 'help' }, Math.PI + 0.5, -0.4, 3.6, 2.8],
+  ['Shoulders', { shoulders: 'work', triceps: 'help' }, 0.9, 5.0, 3.4, 2.6],
+]
+{
+  const W = 400, H = 208
+  const off = document.createElement('canvas')
+  const { r, scene } = stage(off, W, H)
+  const f = figure(); scene.add(f.holder)
+  pose(f, arm({}, [0.42, -1, -0.05], [0.42, -1, 0.15]))
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 200)
+  const box = document.getElementById('groups')
+  for (const [name, shade, yaw, cy, dist, xoff] of GROUPS) {
+    paint(f.geo, shade, 0.9)
+    f.holder.rotation.y = yaw
+    cam.position.set(xoff, cy + 0.6, dist * 2.4); cam.lookAt(xoff * 0.15, cy, 0)
+    r.render(scene, cam)
+    const card = document.createElement('div'); card.className = 'group'
+    const c = document.createElement('canvas'); c.width = W; c.height = H
+    c.getContext('2d').drawImage(off, 0, 0, W, H)
+    const b = document.createElement('b'); b.textContent = name
+    card.append(b, c); box.append(card); box.append(Object.assign(document.createElement('div'), { style: 'height:10px' }))
+  }
+}
+
+// ---- animated exercises at the app's 3-1-1 tempo: 3 s down, 1 s pause, 1 s up (u: 0 = top)
+const LOOP = 5.2
+function phaseOf(t) {
+  const s = t % LOOP
+  if (s < 3) return { name: 'Lower · 3', u: s / 3, effort: 0.6 }
+  if (s < 4) return { name: 'Pause · 1', u: 1, effort: 0.75 }
+  return { name: 'Lift · 1', u: 1 - (s - 4) / 1.2, effort: 1 }
+}
+const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)))
+
+const EX = [
+  { // curl: u 0 = top (curled), 1 = arms hanging
+    shade: { biceps: 'work', forearms: 'help' },
+    setup(f) { holdDumbbells(f, 'x') },
+    pose(u) {
+      const a = (1 - u) * 2.35 + 0.08
+      return arm({}, [0.12, -1, 0.04], [0.1 * (1 - u) + 0.12 * u, -Math.cos(a), Math.sin(a)])
+    },
+    cam: [9, 2.5, 21], look: [0, 1.5, 0], yaw: -0.9,
+  },
+  { // bench press, lying: u 0 = arms straight up, 1 = dumbbells at the chest
+    shade: { chest: 'work', triceps: 'help', shoulders: 'help' },
+    setup(f, scene) {
+      holdDumbbells(f, 'x')
+      f.holder.rotation.x = -Math.PI / 2; f.holder.position.y = 2.8
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.6, 12), new THREE.MeshStandardMaterial({ color: '#2a303a', roughness: 0.8 }))
+      bench.position.set(0, 1.6, -1.5); scene.add(bench)
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5, 0.5), new THREE.MeshStandardMaterial({ color: '#3c4452' }))
+      for (const z of [-6.5, 3.5]) { const l = legs.clone(); l.position.set(0, 0.5, z); scene.add(l) }
+    },
+    pose(u) {
+      const up = lerpA([0.2, 0.08, 1], [0.95, 0.1, -0.32], u)
+      const o = arm({}, up, [0.08, 0.06, 1])
+      return leg(o, [0.32, -1, 0.35], [0.05, -0.25, -1])
+    },
+    cam: [15, 9, 13], look: [0, 3, -1.5], yaw: 0, floor: -0.2,
+  },
+  { // goblet squat: u 0 = standing, 1 = bottom
+    shade: { quads: 'work', glutes: 'work', hamstrings: 'help', abs: 'help' },
+    setup(f, scene) {
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.4, 24), new THREE.MeshStandardMaterial({ color: '#3c4452', metalness: 0.4, roughness: 0.5 }))
+      f.bell = bell; scene.add(bell)
+    },
+    pose(u, f) {
+      const k = ease(u)
+      const thigh = lerpA([0.12, -1, 0.02], [0.45, -0.25, 1], k)
+      const shin = lerpA([0.08, -1, -0.02], [0.12, -1, 0.55], k)
+      const o = leg({}, thigh, shin)
+      o['spine05'] = lerpA([0, 1, 0], [0, 1, 0.55], k)
+      arm(o, [0.25, -0.75, 0.55], [-0.35, 0.95, 0.25])
+      // drop the hips so the feet stay on the floor
+      const thighLen = 3.6, shinLen = 3.9
+      const drop = thighLen * (1 - lerpA([1], [0.25], k)[0]) + shinLen * (1 - Math.cos(Math.atan2(0.55 * k, 1)))
+      f.holder.position.y = -drop * 0.95; f.holder.position.z = -1.2 * k
+      if (f.bell) { const w = new THREE.Vector3(); f.bones[B['wrist.L']].getWorldPosition(w); const w2 = new THREE.Vector3(); f.bones[B['wrist.R']].getWorldPosition(w2); f.bell.position.copy(w.add(w2).multiplyScalar(0.5)).add(new THREE.Vector3(0, 0.4, 0.5)) }
+      return o
+    },
+    cam: [16, 1, 18], look: [0, -1.5, 0], yaw: -1.25,
+  },
+]
+const views = EX.map((ex, i) => {
+  const canvas = document.getElementById('ex' + i)
+  const { r, scene } = stage(canvas, 600, 400)
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.MeshStandardMaterial({ color: '#232b36', roughness: 1 }))
+  floor.rotation.x = -Math.PI / 2; floor.position.y = ex.floor ?? -8.2; scene.add(floor)
+  const f = figure(); scene.add(f.holder); f.mesh.rotation.y = ex.yaw
+  ex.setup(f, scene)
+  const cam = new THREE.PerspectiveCamera(32, 3 / 2, 0.1, 200)
+  cam.position.set(...ex.cam); cam.lookAt(...ex.look)
+  return { ex, r, scene, f, cam, ph: document.getElementById('ph' + i) }
+})
+function tick(ms) {
+  const t = ms / 1000
+  const p = phaseOf(t)
+  for (const v of views) {
+    pose(v.f, v.ex.pose(ease(p.u), v.f))
+    paint(v.f.geo, v.ex.shade, p.effort)
+    v.r.render(v.scene, v.cam)
+    v.ph.textContent = p.name
+  }
+  requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
+</script>
+</body>
+</html>
