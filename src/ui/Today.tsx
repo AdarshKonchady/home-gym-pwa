@@ -291,7 +291,7 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
     return (
       <MovesGrid title={`${t.name} moves`} subtitle={`${plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · tap one to see it larger`} settings={settings} onClose={() => goBack('/')}
         focus={focus != null ? Number(focus) : null} onFocus={(i) => navigate(withQuery('focus', String(i)))} onUnfocus={() => goBack('/today/moves')}
-        items={plan.blocks.flatMap((b) => b.items.map((s) => ({ slot: { ...s, restSec: b.restSec }, load: (pmap[s.exerciseId] ?? initialState(s, settings)).load, superset: b.items.length > 1 })))} />
+        items={plan.blocks.flatMap((b) => b.items.map((s) => ({ slot: { ...s, restSec: b.restSec }, load: onGrid(s.exerciseId, settings, (pmap[s.exerciseId] ?? initialState(s, settings)).load), superset: b.items.length > 1 })))} />
     )
   }
 
