@@ -52,7 +52,7 @@ export function Program({ settings }: { settings: Settings }) {
             return (
               <span key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', borderRadius: 8, background: id ? 'rgba(200,242,90,0.12)' : 'var(--bg)', outline: swapped.includes(d) ? '1px dashed var(--rest)' : undefined }}>
                 <span className="small muted">{label}</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: id ? 'var(--accent)' : foos ? 'var(--info)' : 'var(--faint)' }}>{id ? SHORT[id] : foos ? 'Foos' : careDays.includes(d) ? 'care' : '—'}</span>
+                <span style={{ fontSize: '0.875rem', fontWeight: 700, color: id ? 'var(--accent)' : foos ? 'var(--info)' : 'var(--faint)' }}>{id ? SHORT[id] : foos ? 'Foos' : careDays.includes(d) ? 'care' : '—'}</span>
               </span>
             )
           })}

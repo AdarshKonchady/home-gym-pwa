@@ -24,20 +24,20 @@ export function TimePicker({ settings }: { settings: Settings }) {
     <main className="screen">
       <div className="between">
         <button className="btn icon" onClick={onClose} aria-label="Close"><IconClose /></button>
-        <div style={{ fontSize: 14, fontWeight: 600 }}>{day(dayId).name}</div>
+        <div style={{ fontSize: '1rem', fontWeight: 600 }}>{day(dayId).name}</div>
         <div style={{ width: 44 }} />
       </div>
-      <h1 style={{ fontSize: 28 }}>How long today?</h1>
+      <h1 style={{ fontSize: '1.875rem' }}>How long today?</h1>
 
       <div className="row">
-        <div className="card good" style={{ flex: 1, textAlign: 'center', fontWeight: 600, fontSize: 14 }}>Muscle growth</div>
-        <div className="card dashed muted" style={{ flex: 1, textAlign: 'center', fontSize: 13 }}>Cardio · later</div>
+        <div className="card good" style={{ flex: 1, textAlign: 'center', fontWeight: 600, fontSize: '1rem' }}>Muscle growth</div>
+        <div className="card dashed muted" style={{ flex: 1, textAlign: 'center', fontSize: '0.9375rem' }}>Cardio · later</div>
       </div>
 
       <div className="card">
         <div className="between">
           <button className="btn icon" style={{ background: 'var(--card-2)' }} onClick={() => clamp(min - 5)} aria-label="5 minutes less">−</button>
-          <div className="big-num" style={{ fontSize: 40 }}>{min}<span style={{ fontSize: 18, color: 'var(--muted)', fontWeight: 600 }}> min</span></div>
+          <div className="big-num" style={{ fontSize: '2.75rem' }}>{min}<span style={{ fontSize: '1.25rem', color: 'var(--muted)', fontWeight: 600 }}> min</span></div>
           <button className="btn icon" style={{ background: 'var(--card-2)' }} onClick={() => clamp(min + 5)} aria-label="5 minutes more">+</button>
         </div>
         <div className="presets" role="group" aria-label="Quick lengths">
@@ -59,7 +59,7 @@ export function TimePicker({ settings }: { settings: Settings }) {
         {rows.map((r) => (
           <div key={r.slot.exerciseId} className="card tight between">
             <div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: r.moved ? 'var(--faint)' : undefined }}>{exercise(r.slot.exerciseId).name}</div>
+              <div style={{ fontSize: '1rem', fontWeight: 600, color: r.moved ? 'var(--faint)' : undefined }}>{exercise(r.slot.exerciseId).name}</div>
               <div className="small muted" style={{ marginTop: 2 }}>{r.moved ? 'comes first in your next workout of this kind' : `${r.slot.sets} × ${r.slot.repMin}–${r.slot.repMax} · ${fmtClock(r.slot.restSec)} rest`}</div>
               {r.from && <div className="small muted" style={{ marginTop: 2 }}>Two-legged today instead of {exercise(r.from).name}, so it takes half the time</div>}
             </div>

@@ -12,7 +12,7 @@ import { IconBack, IconChevron, IconSound } from './Icons'
 
 const check = { width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 } as const
 const fmt = (n: number) => String(Math.round(n * 100) / 100)
-const field = { background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, minHeight: 44, padding: '0 10px', fontSize: 16, color: 'var(--text)' } as const
+const field = { background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, minHeight: 44, padding: '0 10px', fontSize: '1.0625rem', color: 'var(--text)' } as const
 
 /** Back button + title row for full-screen sub-screens. */
 export function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
@@ -38,7 +38,7 @@ function Counter({ label, value, onChange, min = 0, max = 99 }: { label: string;
 export function LinkRow({ to, children, sub }: { to: string; children: ReactNode; sub?: ReactNode }) {
   return (
     <button className="between" onClick={() => navigate(to)} style={{ background: 'none', border: 0, padding: 0, minHeight: 44, textAlign: 'left', width: '100%', gap: 12 }}>
-      <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 14 }}>{children}</span>{sub && <span className="small muted">{sub}</span>}</span>
+      <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: '1rem' }}>{children}</span>{sub && <span className="small muted">{sub}</span>}</span>
       <span style={{ transform: 'rotate(-90deg)', display: 'inline-flex', flexShrink: 0 }}><IconChevron /></span>
     </button>
   )
@@ -83,7 +83,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
     <main className="screen">
       <div>
         {firstRun && <div className="eyebrow">Step 1 of 1</div>}
-        <h1 style={{ fontSize: 28 }}>{firstRun ? 'Your equipment' : 'Gear & settings'}</h1>
+        <h1 style={{ fontSize: '1.875rem' }}>{firstRun ? 'Your equipment' : 'Gear & settings'}</h1>
         <div className="eyebrow" style={{ marginTop: 4 }}>The planner only picks moves your gear supports.</div>
       </div>
 
@@ -101,12 +101,12 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
           ? 'Any setting: the app tells you when to add or take out micro weights.'
           : `Leave ${micro} in each handle, so only the pin moves between sets and workouts.`}</div>
         <div className="small muted">{all.length} settings per hand. Tap one you can't use to hide it.</div>
-        <div role="group" aria-label="PowerBlock settings in pounds" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 6 }}>
+        <div role="group" aria-label="PowerBlock settings in pounds" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(3.5rem, 1fr))', gap: 6 }}>
           {all.map((v) => {
             const on = !s.pbHidden.includes(v)
             return (
               <button key={v} aria-pressed={on} onClick={() => togglePb(v)} aria-label={`${v} pounds, ${on ? 'in use' : 'hidden'}`}
-                style={{ minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: 14, border: on ? '1px solid var(--line-2)' : '1px dashed var(--line-2)', background: on ? 'var(--card-2)' : 'transparent', color: on ? 'var(--text)' : 'var(--faint)', textDecoration: on ? undefined : 'line-through' }}>{v}</button>
+                style={{ minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: '1rem', border: on ? '1px solid var(--line-2)' : '1px dashed var(--line-2)', background: on ? 'var(--card-2)' : 'transparent', color: on ? 'var(--text)' : 'var(--faint)', textDecoration: on ? undefined : 'line-through' }}>{v}</button>
             )
           })}
         </div>
@@ -117,7 +117,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         <div className="between"><h2>Plates</h2><span className="small muted">{fmt(totalKg)} kg total</span></div>
         {keys.map((k) => (
           <div key={k} className="between">
-            <span style={{ fontSize: 14 }}>{plateLabel(k)}</span>
+            <span style={{ fontSize: '1rem' }}>{plateLabel(k)}</span>
             <Counter label={`${plateLabel(k)} plates`} value={s.plates[k] ?? 0} onChange={(n) => {
               const plates = { ...s.plates, [k]: n }
               if (n === 0 && !['2.5', '5'].includes(k)) delete plates[k]
@@ -135,7 +135,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
           const owned = s.gear[gid] !== false
           return (
             <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <label className="toggle" style={{ fontSize: 14 }}>
+              <label className="toggle" style={{ fontSize: '1rem' }}>
                 <span>{label}</span>
                 <input type="checkbox" checked={owned} onChange={(e) => update({ gear: { ...s.gear, [gid]: e.target.checked } })} style={check} />
               </label>
@@ -153,7 +153,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         })}
         <div className="between">
           <div>
-            <div style={{ fontSize: 14 }}>Spin-lock handles</div>
+            <div style={{ fontSize: '1rem' }}>Spin-lock handles</div>
             <div className="small muted">{s.handles === 0 ? 'None' : s.handles === 1 ? 'One handle · plates on one end' : `Pair · plates split between them, up to ${fmt(Math.max(0, ...handleLoads(s.plates, 2)))} kg each`}</div>
           </div>
           <Counter label="handles" value={s.handles} max={2} onChange={(handles) => update({ handles })} />
@@ -165,7 +165,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         <h2>Stations</h2>
         {BUILT_IN_GEAR.map((g) => (
           <label key={g.id} className="toggle" style={{ alignItems: 'flex-start', gap: 12, minHeight: 44 }}>
-            <span><span style={{ display: 'block', fontSize: 14 }}>{g.name}</span><span className="small muted">{g.detail}</span></span>
+            <span><span style={{ display: 'block', fontSize: '1rem' }}>{g.name}</span><span className="small muted">{g.detail}</span></span>
             <input type="checkbox" checked={s.gear[g.id] !== false} onChange={(e) => update({ gear: { ...s.gear, [g.id]: e.target.checked } })} style={{ ...check, marginTop: 2 }} />
           </label>
         ))}
@@ -258,7 +258,7 @@ export function AddPlate({ settings }: { settings: Settings }) {
   return (
     <main className="screen">
       <SubHeader title="Add plates" onBack={back} />
-      <h1 style={{ fontSize: 26 }}>What size?</h1>
+      <h1 style={{ fontSize: '1.75rem' }}>What size?</h1>
       <div className="seg" role="group" aria-label="Unit">
         <button aria-pressed={unit === 'kg'} onClick={() => { setUnit('kg'); setSize('') }}>Kilograms</button>
         <button aria-pressed={unit === 'lb'} onClick={() => { setUnit('lb'); setSize('') }}>Pounds</button>
@@ -266,7 +266,7 @@ export function AddPlate({ settings }: { settings: Settings }) {
       <div role="group" aria-label="Common sizes" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {(unit === 'kg' ? KG_SIZES : LB_SIZES).map((v) => <button key={v} className="chip" aria-pressed={size === v} style={size === v ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined} onClick={() => setSize(v)}>{v} {unit}</button>)}
       </div>
-      <label className="card between" style={{ fontSize: 14 }}>
+      <label className="card between" style={{ fontSize: '1rem' }}>
         <span>Or type a size</span>
         <span className="row" style={{ gap: 6 }}>
           <input type="number" inputMode="decimal" min={0} step={0.25} value={size} onChange={(e) => setSize(e.target.value === '' ? '' : Number(e.target.value))} style={{ width: 90 }} aria-label={`Plate size in ${unit}`} />
@@ -275,7 +275,7 @@ export function AddPlate({ settings }: { settings: Settings }) {
       </label>
       <div className="card between">
         <div>
-          <div style={{ fontSize: 14 }}>How many?</div>
+          <div style={{ fontSize: '1rem' }}>How many?</div>
           <div className="small muted">{owned ? `You already list ${owned}` : 'Pairs let you load a bar evenly'}</div>
         </div>
         <Counter label="plates" value={count} min={1} max={20} onChange={setCount} />
@@ -301,7 +301,7 @@ export function AddGear({ settings }: { settings: Settings }) {
   return (
     <main className="screen">
       <SubHeader title="Add equipment" onBack={back} />
-      <h1 style={{ fontSize: 26 }}>What else do you have?</h1>
+      <h1 style={{ fontSize: '1.75rem' }}>What else do you have?</h1>
       <label className="card small muted" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Resistance bands, dip belt, landmine"
@@ -322,7 +322,7 @@ export function GearItem({ settings, id }: { settings: Settings; id: string }) {
     return (
       <main className="screen">
         <SubHeader title="Equipment" onBack={back} />
-        <h1 style={{ fontSize: 26 }}>Not found</h1>
+        <h1 style={{ fontSize: '1.75rem' }}>Not found</h1>
         <div className="card dashed small muted">This equipment isn't in your list any more.</div>
         <button className="btn" onClick={back}>Back to Gear</button>
       </main>
@@ -342,13 +342,13 @@ export function GearItem({ settings, id }: { settings: Settings; id: string }) {
   return (
     <main className="screen">
       <SubHeader title="Equipment" onBack={back} />
-      <h1 style={{ fontSize: 26 }}>{item.name}</h1>
+      <h1 style={{ fontSize: '1.75rem' }}>{item.name}</h1>
       <label className="card small muted" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void rename()} style={field} />
       </label>
       <label className="card toggle">
-        <span><span style={{ display: 'block', fontSize: 14 }}>In use</span><span className="small muted">Switch off while it's lent out or broken</span></span>
+        <span><span style={{ display: 'block', fontSize: '1rem' }}>In use</span><span className="small muted">Switch off while it's lent out or broken</span></span>
         <input type="checkbox" checked={owned} onChange={(e) => void patchSettings({ gear: { ...settings.gear, [id]: e.target.checked } })} style={check} />
       </label>
       <button className="btn danger" onClick={remove}>Remove {item.name}</button>

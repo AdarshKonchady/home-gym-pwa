@@ -49,7 +49,7 @@ function ChangeCard({ c, ex, settings }: { c: SetupChange; ex: ReturnType<typeof
   return (
     <div className="card change-card">
       <div className="small" style={{ color: 'var(--rest)', fontWeight: 600 }}>{c.from == null ? `Set up the ${KEY_NAME[c.key]}` : `Change the ${KEY_NAME[c.key]}`}</div>
-      <div className="big-num" style={{ fontSize: 34, margin: '6px 0' }}>{c.from == null ? fmt(c.to) : <>{fmt(c.from)} <span className="muted">→</span> {fmt(c.to)}</>}</div>
+      <div className="big-num" style={{ fontSize: '2.375rem', margin: '6px 0' }}>{c.from == null ? fmt(c.to) : <>{fmt(c.from)} <span className="muted">→</span> {fmt(c.to)}</>}</div>
       <ul>{changeSteps(c, ex, settings).map((t) => <li key={t}>{t}</li>)}</ul>
       {c.key === 'powerblock' && <div className="small muted" style={{ marginTop: 4 }}>Both dumbbells. Micro weights are the 2.5 lb pieces inside the handle.</div>}
     </div>
@@ -142,7 +142,7 @@ function SkipCard({ a, id, onSkip, onKeep }: { a: ActiveSession; id: string; onS
     .find((s) => s.exerciseId !== id && !(a.skipped ?? []).includes(s.exerciseId))
   return (
     <div className="card" role="group" aria-label={`Skip ${ex.name}`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <h2 style={{ fontSize: 17 }}>Skip {ex.name} today?</h2>
+      <h2 style={{ fontSize: '1.125rem' }}>Skip {ex.name} today?</h2>
       <div className="small muted">
         {n > 0 ? `The ${n} ${n === 1 ? 'set' : 'sets'} left get dropped. ` : ''}It shows as skipped in your history, and its weight stays the same for next time.
         {partner ? ` ${exercise(partner.exerciseId).name} carries on by itself.` : ''}
@@ -190,7 +190,7 @@ function Header({ a, onClose, onMoves }: { a: ActiveSession; onClose: () => void
         <button className="btn icon" onClick={onClose} aria-label="End workout"><IconClose /></button>
         <div style={{ textAlign: 'center' }}>
           <div className="small muted">{day(a.plan.dayId).name} · block {cur + 1} of {total}</div>
-          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }}>{fmtClock((now - a.startedAt) / 1000)} elapsed</div>
+          <div style={{ fontSize: '1rem', fontWeight: 600, marginTop: 2 }}>{fmtClock((now - a.startedAt) / 1000)} elapsed</div>
         </div>
         <button className="btn icon" onClick={onMoves} aria-label="All moves and order"><IconGrid /></button>
       </div>
@@ -427,7 +427,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const title = (toggle: TempoView | null) => (
     <div className="between">
       <div style={{ minWidth: 0 }}>
-        <h1 style={{ fontSize: 22 }}>{ex.name}</h1>
+        <h1 style={{ fontSize: '1.5rem' }}>{ex.name}</h1>
         <div className="small muted" style={{ marginTop: 2 }}>Set {step.round + 1} of {step.rounds} · {hold ? repLabel : `${formatLoad(ex.load, settings, load)} · ${repLabel}`}</div>
       </div>
       <div className="row" style={{ gap: 6, flexShrink: 0 }}>
@@ -456,7 +456,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         <div className="demo">{demo}</div>
         {!hold && <div className="stepper">
           <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
-          <div className="val" style={{ fontSize: 16 }}>{formatLoad(ex.load, settings, load)}</div>
+          <div className="val" style={{ fontSize: '1.0625rem' }}>{formatLoad(ex.load, settings, load)}</div>
           <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight' || stepUp(ex.load, settings, load) <= load}>+</button>
         </div>}
         <ActionBar label="Weights set, start" icon={<IconCheck />} onClick={weightsSet} />
@@ -514,23 +514,23 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
           return (
             <div key={i} className="card tight" style={{ flex: 1, textAlign: 'center', padding: '6px 4px', ...(cur ? { border: '2px solid var(--accent)', background: 'rgba(200,242,90,0.12)' } : log ? {} : { background: 'transparent', borderStyle: 'dashed' }) }}>
               <div className="small" style={{ color: cur ? 'var(--accent)' : 'var(--muted)' }}>Set {i + 1}{cur ? ' · now' : ''}</div>
-              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{log ? `${log.reps} ✓` : cur ? `${goal}` : '—'}</div>
+              <div style={{ fontSize: '0.9375rem', fontWeight: 600, marginTop: 2 }}>{log ? `${log.reps} ✓` : cur ? `${goal}` : '—'}</div>
             </div>
           )
         })}
       </div>
 
       <div className="card between" style={{ gap: 12, '--pc': color } as React.CSSProperties}>
-        <div className="ring" style={{ width: 96, height: 96, background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
-          <div style={{ width: 80, height: 80 }}>
-            <div className="big-num" style={{ fontSize: hold && !ready && !logging ? 32 : 26 }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
-            <div className="small muted" style={{ fontSize: 10.5 }}>{hold && !ready && !logging ? 'seconds left' : `of ${fmtClock(workSec)}`}</div>
+        <div className="ring" style={{ width: '6.5rem', height: '6.5rem', background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
+          <div style={{ width: '5.5rem', height: '5.5rem' }}>
+            <div className="big-num" style={{ fontSize: hold && !ready && !logging ? '2.25rem' : '1.75rem' }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
+            <div className="small muted" style={{ fontSize: '0.75rem' }}>{hold && !ready && !logging ? 'seconds left' : `of ${fmtClock(workSec)}`}</div>
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="tempo-word small-word">{logging ? (stage === 'done' ? 'Done' : 'Stopped') : word}</div>
-          <div style={{ fontFamily: 'var(--head)', fontSize: 18, fontWeight: 700, marginTop: 2 }}>
-            {hold ? (press ? `Hold ${goal} s at about 70%` : `${goal} s at an easy pace`) : <>Rep {repNow || '–'} <span className="muted" style={{ fontSize: 13 }}>of {goal}{sides > 1 ? ` · side ${st.side}` : ''}</span></>}
+          <div style={{ fontFamily: 'var(--head)', fontSize: '1.25rem', fontWeight: 700, marginTop: 2 }}>
+            {hold ? (press ? `Hold ${goal} s at about 70%` : `${goal} s at an easy pace`) : <>Rep {repNow || '–'} <span className="muted" style={{ fontSize: '0.9375rem' }}>of {goal}{sides > 1 ? ` · side ${st.side}` : ''}</span></>}
           </div>
           <div className="small muted" style={{ marginTop: 2 }}>{logging ? 'Log the set below' : beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>
           <div className="small muted">{workoutLeft}</div>
@@ -546,7 +546,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       {!hold && <div className="between">
         <div className="stepper" style={{ flex: 1 }}>
           <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
-          <div className="val" style={{ fontSize: 16 }}>{formatLoad(ex.load, settings, load)}</div>
+          <div className="val" style={{ fontSize: '1.0625rem' }}>{formatLoad(ex.load, settings, load)}</div>
           <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight' || stepUp(ex.load, settings, load) <= load}>+</button>
         </div>
       </div>}
@@ -585,7 +585,7 @@ function LoggedSet({ a, setActive, settings }: { a: ActiveSession; setActive: (a
       <div className="between">
         <span className="small muted" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Logged · {ex.name.split(' (')[0]}</span>
         <button className="row" onClick={() => setEditing((x) => !x)} aria-expanded={editing} style={{ background: 'none', border: 0, padding: 0, minHeight: 32, gap: 6 }}>
-          <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{formatLoad(ex.load, settings, last.load)} × {last.reps} · {last.rir === 3 ? '3+' : last.rir} left</span>
+          <span style={{ fontSize: '1rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatLoad(ex.load, settings, last.load)} × {last.reps} · {last.rir === 3 ? '3+' : last.rir} left</span>
           <span className="small" style={{ color: 'var(--accent)' }}>{editing ? 'Done' : 'Edit'}</span>
         </button>
       </div>
@@ -625,7 +625,7 @@ function Warmup({ a, step, settings, onDone, onSkip }: { a: ActiveSession; step:
       </div>
       <div className="between">
         <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
+          <h1 style={{ fontSize: '1.625rem' }}>{ex.name}</h1>
           <div className="small muted" style={{ marginTop: 2 }}>Easy, crisp reps to groove the movement. Not logged.</div>
         </div>
         <button className="chip" style={{ flexShrink: 0 }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${ex.name}`}>Skip</button>
@@ -634,7 +634,7 @@ function Warmup({ a, step, settings, onDone, onSkip }: { a: ActiveSession; step:
       <div className="card between">
         <div>
           <div className="small muted">Warm-up · about {shareWords(share)} of today's {formatLoad(ex.load, settings, work)}</div>
-          <div className="big-num" style={{ fontSize: 30, marginTop: 4 }}>{label} × {step.reps}</div>
+          <div className="big-num" style={{ fontSize: '2rem', marginTop: 4 }}>{label} × {step.reps}</div>
         </div>
       </div>
       {change ? <ChangeCard c={change} ex={ex} settings={settings} /> : <div className="card small muted">{setupHint(ex.load, settings, load, ex)}</div>}
@@ -701,11 +701,11 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       {a.notice && <div className="card small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)', color: 'var(--rest)' }}>{a.notice}</div>}
       {last && <LoggedSet a={a} setActive={setActive} settings={settings} />}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '14px 0 4px' }}>
-        <div className="ring" style={{ width: 224, height: 224, background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
-          <div style={{ width: 200, height: 200, background: 'var(--bg)' }}>
-            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
-            <div className="big-num" style={{ fontSize: 60, letterSpacing: -1 }}>{fmtClock(left)}</div>
-            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
+        <div className="ring" style={{ width: 'min(15rem, 82vw)', height: 'min(15rem, 82vw)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
+          <div style={{ width: 'calc(100% - 1.5rem)', height: 'calc(100% - 1.5rem)', background: 'var(--bg)' }}>
+            <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
+            <div className="big-num" style={{ fontSize: 'min(4rem, 19vw)', letterSpacing: -1 }}>{fmtClock(left)}</div>
+            <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
         </div>
       </div>
@@ -760,9 +760,9 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
       <div className="eyebrow">{care ? `${day(a.plan.dayId).name} complete` : 'Workout complete'}</div>
       <h1>Nice work.</h1>
       <div className="row">
-        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{a.logs.length}</div><div className="small muted">sets</div></div>
-        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{mins}</div><div className="small muted">minutes</div></div>
-        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: 28 }}>{byEx.length}</div><div className="small muted">exercises</div></div>
+        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: '1.875rem' }}>{a.logs.length}</div><div className="small muted">sets</div></div>
+        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: '1.875rem' }}>{mins}</div><div className="small muted">minutes</div></div>
+        <div className="card" style={{ flex: 1 }}><div className="big-num" style={{ fontSize: '1.875rem' }}>{byEx.length}</div><div className="small muted">exercises</div></div>
       </div>
       {care && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -53,7 +53,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
     <main className="screen" style={{ gap: 10 }}>
       <div className="between">
         <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: 24 }}>{title}</h1>
+          <h1 style={{ fontSize: '1.625rem' }}>{title}</h1>
           {subtitle && <div className="small muted" style={{ marginTop: 2 }}>{subtitle}</div>}
         </div>
         <button className="btn icon" onClick={onClose} aria-label="Close moves overview"><IconClose /></button>
@@ -89,18 +89,18 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
                 {it.superset && <span className="tag superset" style={{ position: 'absolute', right: 6, top: 6 }}>Superset</span>}
               </button>
               <div style={{ padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25 }}>{ex.name}</div>
+                <div style={{ fontSize: '0.9375rem', fontWeight: 600, lineHeight: 1.25 }}>{ex.name}</div>
                 <div className="small muted">{it.slot.sets} × {it.slot.repMin === it.slot.repMax ? it.slot.repMin : `${it.slot.repMin}–${it.slot.repMax}`}{it.load != null ? ` · ${formatLoad(ex.load, settings, it.load)}` : ''}</div>
-                {it.onDoNext && asking !== i && <button className="btn accent-outline" style={{ minHeight: 36, fontSize: 13, marginTop: 'auto' }} onClick={it.onDoNext}>Do next</button>}
+                {it.onDoNext && asking !== i && <button className="btn accent-outline" style={{ minHeight: 36, fontSize: '0.9375rem', marginTop: 'auto' }} onClick={it.onDoNext}>Do next</button>}
                 {it.onSkip && (asking === i
                   ? <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 'auto' }}>
                       <div className="small">Skip it today?</div>
                       <div className="row" style={{ gap: 4 }}>
-                        <button className="btn accent-outline" style={{ flex: 1, minHeight: 36, fontSize: 13, padding: '0 6px' }} onClick={() => { setAsking(null); it.onSkip?.() }}>Skip</button>
-                        <button className="btn" style={{ flex: 1, minHeight: 36, fontSize: 13, padding: '0 6px' }} onClick={() => setAsking(null)}>Keep</button>
+                        <button className="btn accent-outline" style={{ flex: 1, minHeight: 36, fontSize: '0.9375rem', padding: '0 6px' }} onClick={() => { setAsking(null); it.onSkip?.() }}>Skip</button>
+                        <button className="btn" style={{ flex: 1, minHeight: 36, fontSize: '0.9375rem', padding: '0 6px' }} onClick={() => setAsking(null)}>Keep</button>
                       </div>
                     </div>
-                  : <button className="btn ghost" style={{ minHeight: 36, fontSize: 13, marginTop: it.onDoNext ? 0 : 'auto' }} onClick={() => setAsking(i)}>Skip today</button>)}
+                  : <button className="btn ghost" style={{ minHeight: 36, fontSize: '0.9375rem', marginTop: it.onDoNext ? 0 : 'auto' }} onClick={() => setAsking(i)}>Skip today</button>)}
               </div>
             </div>
           )
