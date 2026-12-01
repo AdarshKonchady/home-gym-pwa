@@ -450,16 +450,22 @@ function frontHead(cx: number, shY: number): ReactNode[] {
   ]
 }
 
-/** Front view for lateral raises: arms rise out to the sides. */
+/**
+ * Front view for lateral raises: arms rise out to the sides with a soft, fixed bend at the elbow, so the
+ * shoulders do the work and the elbows aren't strained. The elbows lead and stop at shoulder height,
+ * with the hands just below them.
+ */
 function lateralRaise(u: number): ReactNode[] {
   const t = liftFirst(u)
   const cx = 240, hipY = 176, shY = 108
   const out = frontBody(cx, hipY, shY, 278)
+  const BEND = 22
   for (const side of [-1, 1]) {
     const sh: Pt = [cx + side * 22, shY + 2]
-    const a = side > 0 ? lerp(-82, 6, t) : 180 - lerp(-82, 6, t)
+    const up = lerp(-80, 0, t)
+    const a = side > 0 ? up : 180 - up
     const elbow = P(sh, a, UARM)
-    const hand = P(elbow, a + side * lerp(8, 4, t) * -1, FARM - 2)
+    const hand = P(elbow, a - side * BEND, FARM - 2)
     out.push(...taper(sh, elbow, 7.5, 5.8, C.skin, C.skinLine), ...taper(elbow, hand, 5.8, 4.3, C.skin, C.skinLine))
     out.push(...shadeBlob('shoulders', sh, 9), ...shadeLimb('forearms', elbow, hand, 5))
     out.push(rect(add(hand, [side * 4, 0]), 20, 18, C.eq, C.eqHi, 3), dot(hand, 5.6, C.skinLine), dot(hand, 4.4, C.skin))

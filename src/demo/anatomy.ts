@@ -24,7 +24,7 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
   'curl-incline': { joint: 'elbow', cue: 'Elbow stays still under the shoulder' },
   dip: { joint: 'elbow', cue: 'Elbows point back, not out' },
   'skull-crusher': { joint: 'elbow', cue: 'Elbows point up and stay put' },
-  'lateral-raise': { joint: null, cue: 'Lead with the elbows, stop at shoulder height' },
+  'lateral-raise': { joint: null, cue: 'Soft elbows, lead with them to shoulder height' },
   'goblet-squat': { joint: 'knee', cue: 'Knees track over your toes' },
   'split-squat': { joint: 'knee', cue: 'Front knee tracks over the toes' },
   rdl: { joint: 'hip', cue: 'Hips go back, back stays flat' },
