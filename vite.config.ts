@@ -26,8 +26,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // the 3D figure (about 430 KB) is cached the first time a demo shows, not on install
+        globIgnores: ['fig/**', 'lab/**'],
         navigateFallback: '/index.html',
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/fig/'),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'figure-3d', expiration: { maxEntries: 12 } },
+          },
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
             handler: 'StaleWhileRevalidate',
