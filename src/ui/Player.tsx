@@ -93,7 +93,7 @@ export function Player({ active: a, setActive, settings, view, sheet, focus }: {
   // a skip can put another exercise at the same position, so the screen starts fresh
   const key = `${a.idx}-${a.skipped?.length ?? 0}`
   return (
-    <main className="screen" style={{ gap: 10 }}>
+    <main className="screen player" style={{ gap: 10 }}>
       <Header a={a} onClose={() => navigate(withQuery('sheet', 'end'))} onMoves={() => navigate('/workout/moves')} />
       {step.kind === 'work'
         ? <Work key={key} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} onSkip={() => skip(step.slot.exerciseId)} />
@@ -188,9 +188,9 @@ function Header({ a, onClose, onMoves }: { a: ActiveSession; onClose: () => void
     <>
       <div className="between">
         <button className="btn icon" onClick={onClose} aria-label="End workout"><IconClose /></button>
-        <div style={{ textAlign: 'center' }}>
-          <div className="small muted">{day(a.plan.dayId).name} · block {cur + 1} of {total}</div>
-          <div style={{ fontSize: '1rem', fontWeight: 600, marginTop: 2 }}>{fmtClock((now - a.startedAt) / 1000)} elapsed</div>
+        <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
+          <div className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{day(a.plan.dayId).name}</div>
+          <div style={{ fontSize: '1rem', fontWeight: 600, marginTop: 2, whiteSpace: 'nowrap' }} aria-label={`Block ${cur + 1} of ${total}, ${fmtClock((now - a.startedAt) / 1000)} elapsed`}>Block {cur + 1} of {total} · {fmtClock((now - a.startedAt) / 1000)}</div>
         </div>
         <button className="btn icon" onClick={onMoves} aria-label="All moves and order"><IconGrid /></button>
       </div>
@@ -453,7 +453,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         {swapCard}
         {skipCard}
         <ChangeCard c={gate} ex={ex} settings={settings} />
-        <div className="demo">{demo}</div>
+        <div className="demo fill">{demo}</div>
         {!hold && <div className="stepper">
           <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
           <div className="val" style={{ fontSize: '1.0625rem' }}>{formatLoad(ex.load, settings, load)}</div>
@@ -471,9 +471,9 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         {swapCard}
         {skipCard}
         <div className="tempo-focus" style={{ '--pc': color } as React.CSSProperties} aria-live="off">
-          <div className="tempo-word">{word}</div>
+          <div className="tempo-word" style={{ '--len': Math.max(4, word.length) } as React.CSSProperties}>{word}</div>
           <div className="small muted" style={{ minHeight: 18 }}>{beatLine}</div>
-          <div className="demo tempo-fig">{demo}</div>
+          <div className="fig-box"><div className="demo tempo-fig">{demo}</div></div>
           {!hold && <PhaseBar segs={segs} kind={stage === 'rep' ? st.kind : null} frac={st.repFrac} />}
           <div className="tempo-stats">
             {hold
@@ -496,7 +496,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const progress = Math.min(100, (setSec / workSec) * 100)
   return (
     <>
-      <div className="demo">
+      <div className="demo fill">
         {demo}
         <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{repLabel}</div>
         {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
@@ -619,7 +619,7 @@ function Warmup({ a, step, settings, onDone, onSkip }: { a: ActiveSession; step:
   }, [])
   return (
     <>
-      <div className="demo">
+      <div className="demo fill">
         <Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} />
         <div className="small" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Warm-up {step.index + 1} of {step.of}</div>
       </div>
@@ -700,11 +700,11 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
     <>
       {a.notice && <div className="card small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)', color: 'var(--rest)' }}>{a.notice}</div>}
       {last && <LoggedSet a={a} setActive={setActive} settings={settings} />}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '14px 0 4px' }}>
-        <div className="ring" style={{ width: 'min(15rem, 82vw)', height: 'min(15rem, 82vw)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
+      <div className="ring-box">
+        <div className="ring" style={{ width: 'min(15rem, 100cqw, 100cqh)', height: 'min(15rem, 100cqw, 100cqh)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
           <div style={{ width: 'calc(100% - 1.5rem)', height: 'calc(100% - 1.5rem)', background: 'var(--bg)' }}>
             <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
-            <div className="big-num clock" style={{ fontSize: 'min(4rem, 19vw)', letterSpacing: -1 }}>{fmtClock(left)}</div>
+            <div className="big-num clock" style={{ fontSize: 'min(4rem, 19vw, 26cqh)', letterSpacing: -1 }}>{fmtClock(left)}</div>
             <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
         </div>

@@ -48,7 +48,7 @@ export function Demo({ demo, ex, still, at, label, crop, detail }: { demo: DemoK
   const cue = detail && ex ? watchOf(ex).cue : null
   return (
     <>
-      <svg viewBox={crop ? '110 20 260 280' : '0 0 480 320'} role="img" aria-label={label}>
+      <svg viewBox={crop ? '110 20 260 292' : '0 0 480 320'} role="img" aria-label={label}>
         <rect x="0" y="0" width="480" height="320" fill="#1b222c" />
         {ex ? drawDemo({ ...ex, demo }, u, detail) : demoFrame(demo, u)}
       </svg>
