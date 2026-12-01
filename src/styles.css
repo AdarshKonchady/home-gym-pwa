@@ -107,7 +107,8 @@ h2 { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
 
 .ring { border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
 .ring > div { border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.big-num { font-family: var(--head); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.big-num { font-family: var(--head); font-weight: 700; line-height: 1; }
+.clock { font-variant-numeric: tabular-nums; }
 
 .tabs { display: flex; justify-content: space-around; border-top: 1px solid #1e242c; background: var(--bg); padding: 6px 0 max(10px, env(safe-area-inset-bottom)); }
 .tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.8125rem; color: var(--muted); background: none; border: 0; min-width: 4rem; min-height: 44px; padding-top: 4px; }
@@ -151,7 +152,7 @@ main h1:focus { outline: none; }
 
 /* Tempo screen: one big word in the phase's colour (--pc), readable from a bench a couple of metres away */
 .tempo-focus { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--pc, var(--text)) 18%, transparent), transparent 64%); }
-.tempo-word { font-family: var(--head); font-weight: 700; font-size: clamp(3.5rem, 2.25rem + 10vw, 5.5rem); line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
+.tempo-word { font-family: var(--head); font-weight: 700; font-size: clamp(3rem, 17vw, 5.25rem); line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
 .tempo-word.small-word { font-size: 1.875rem; text-align: left; text-transform: none; letter-spacing: 0; }
 .tempo-fig { width: 100%; max-width: clamp(140px, calc(100dvh - 36rem), 230px); }
 .phase-bar { position: relative; display: flex; gap: 3px; height: 12px; }
