@@ -8,6 +8,7 @@ import {
 import { CARE_PHASES } from '../domain/program'
 import type { CustomGear, Settings } from '../domain/types'
 import { goBack, navigate } from '../lib/router'
+import { DEFAULT_TEXT_SIZE, readTextSize, saveTextSize, stepTextSize, TEXT_SIZES } from '../lib/textSize'
 import { IconBack, IconChevron, IconSound } from './Icons'
 
 const check = { width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 } as const
@@ -77,6 +78,8 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
       setMsg('That file is not a valid backup.')
     }
   }
+  const [textSize, setTextSize] = useState(readTextSize)
+  const changeText = (dir: 1 | -1) => { const n = stepTextSize(textSize, dir); setTextSize(n); saveTextSize(n) }
   const togglePb = (v: number) => update({ pbHidden: s.pbHidden.includes(v) ? s.pbHidden.filter((x) => x !== v) : [...s.pbHidden, v] })
 
   return (
@@ -191,6 +194,18 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         </div>
         <input type="range" min={20} max={120} step={5} value={s.defaultMinutes} onChange={(e) => update({ defaultMinutes: Number(e.target.value) })} aria-label="Default session length in minutes" style={{ marginTop: 8 }} />
         <div className="small muted">Workouts are built for 20–30 minutes; longer days add sets and extras. You can change it for any single day from the Today screen.</div>
+      </div>
+
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="between">
+          <h2>Text size</h2>
+          <div className="row">
+            <button className="btn icon" style={{ background: 'var(--card-2)', fontSize: '0.875rem' }} aria-label="Smaller text" disabled={textSize <= TEXT_SIZES[0]} onClick={() => changeText(-1)}>A−</button>
+            <span style={{ minWidth: '3.5rem', textAlign: 'center', fontWeight: 700 }} aria-live="polite">{textSize}%</span>
+            <button className="btn icon" style={{ background: 'var(--card-2)', fontSize: '1.125rem' }} aria-label="Larger text" disabled={textSize >= TEXT_SIZES[TEXT_SIZES.length - 1]} onClick={() => changeText(1)}>A+</button>
+          </div>
+        </div>
+        <div className="small muted">On top of your phone's own text size.{textSize !== DEFAULT_TEXT_SIZE && <> <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => { setTextSize(DEFAULT_TEXT_SIZE); saveTextSize(DEFAULT_TEXT_SIZE) }}>Reset to {DEFAULT_TEXT_SIZE}%</button></>}</div>
       </div>
 
       <label className="card toggle">
