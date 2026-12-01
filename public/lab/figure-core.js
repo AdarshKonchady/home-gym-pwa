@@ -49,7 +49,7 @@ export function makeBody(data) {
     }
   }
 
-  const BASE = new THREE.Color('#a7afba'), TRUNK = new THREE.Color('#2b3340'), ACC = new THREE.Color('#c8f25a')
+  const BASE = new THREE.Color('#bcc3cb'), TRUNK = new THREE.Color('#2f6fd0'), ACC = new THREE.Color('#a6e22e')
   const cache = new Map()
   // Vertex colours (linear RGB) for a shade map like { chest: 'work', shoulders: 'help' }.
   function colours(shade, effort) {
@@ -61,11 +61,11 @@ export function makeBody(data) {
       const r = region[i]
       const s = shade[r] ?? (r === 'reardelts' && shade.shoulders ? 'help' : null)
       c.copy(r === 'trunks' || (r === 'glutes' && !shade.glutes) ? TRUNK : BASE)
-      if (s === 'work') c.lerp(ACC, 0.45 + 0.5 * effort)
-      else if (s === 'help') c.lerp(ACC, 0.3)
+      if (s === 'work') c.lerp(ACC, 0.6 + 0.4 * effort)
+      else if (s === 'help') c.lerp(ACC, 0.35)
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b
     }
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < 2; pass++) {
       const acc = new Float32Array(nv * 3)
       for (let i = 0; i < nv * 3; i++) acc[i] = col[i] * deg[(i / 3) | 0]
       for (let e = 0; e < E.length; e += 2) {
@@ -100,6 +100,12 @@ export function makeBody(data) {
     mesh.bind(new THREE.Skeleton(bones))
     const holder = new THREE.Group()
     holder.add(mesh)
+    // dark outline: the same skinned body drawn inside out, pushed out along its normals
+    const line = new THREE.MeshBasicMaterial({ color: '#10151c', side: THREE.BackSide })
+    line.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  transformed += normalize(objectNormal) * 0.05;') }
+    const edge = new THREE.SkinnedMesh(geo, line)
+    mesh.add(edge)
+    edge.bind(mesh.skeleton, mesh.bindMatrix)
     return { geo, bones, mesh, holder }
   }
 
@@ -133,6 +139,7 @@ export const arm = (o, up, fore) => { for (const n of ['upperarm01', 'upperarm02
 export const leg = (o, thigh, shin) => { for (const n of ['upperleg01', 'upperleg02']) both(o, n, thigh); for (const n of ['lowerleg01', 'lowerleg02']) both(o, n, shin); return o }
 export const lerpA = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
 export const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)))
+export const SPINE = [0, 0.937, -0.349] // spine05's rest direction in body.json
 export const HANG = () => arm({}, [0.42, -1, -0.05], [0.42, -1, 0.15])
 
 // Muscle-group cards: [name, shade, yaw, camera height, distance, sideways offset]
@@ -152,7 +159,7 @@ export const EX = [
       const a = (1 - u) * 2.35 + 0.08
       return arm({}, [0.12, -1, 0.04], [0.1 * (1 - u) + 0.12 * u, -Math.cos(a), Math.sin(a)])
     },
-    cam: [19, 3, 27], look: [0, 0.2, 0], floor: -8.2,
+    cam: [18, 2, 26], look: [0, 0, 0], floor: -8.2,
   },
   {
     name: 'Dumbbell bench press', shade: { chest: 'work', triceps: 'help', shoulders: 'help' }, yaw: 0, props: 'dumbbells', lying: true,
@@ -160,16 +167,16 @@ export const EX = [
       const up = lerpA([0.2, 0, 1], [0.8, -0.4, -0.4], u)
       return leg(arm({}, up, [0.05, 0, 1]), [0.3, -1, 0.1], [0.05, -0.1, -1])
     },
-    cam: [20, 13, 19], look: [0, 2, -1], floor: -0.2,
+    cam: [19, 14, 18], look: [0, 3.2, -1.5], floor: -0.2,
   },
   {
     name: 'Goblet squat', shade: { quads: 'work', glutes: 'work', hamstrings: 'help', abs: 'help' }, yaw: -0.6, props: 'bell', pinFeet: true,
     pose(u) {
       const k = ease(u)
       const o = leg({}, lerpA([0.12, -1, 0.02], [0.4, -0.35, 1], k), lerpA([0.08, -1, -0.02], [0.1, -1, -0.5], k))
-      o['spine05'] = lerpA([0, 1, 0], [0, 1, 0.45], k)
+      o['spine05'] = lerpA(SPINE, [0, 1, 0.3], k) // from its rest tilt to leaning forward
       return arm(o, [0.25, -0.9, 0.35], [-0.5, 0.55, 0.65])
     },
-    cam: [19, 3, 27], look: [0, -0.5, 0], floor: -8.2,
+    cam: [19, 2, 28], look: [0, 0.2, 0], floor: -8.2,
   },
 ]

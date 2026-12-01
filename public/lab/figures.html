@@ -13,9 +13,9 @@
   .note { color: var(--muted); font-size: .9rem; }
   .group { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; height: 104px; }
   .group b { padding-left: 16px; font-size: 1.1rem; }
-  .group canvas { height: 104px; width: 200px; }
+  .group canvas { height: 104px; width: 200px; background: linear-gradient(#56667a, #2e3946); }
   .ex { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-  .ex canvas { width: 100%; aspect-ratio: 3 / 2; display: block; background: #1b222c; }
+  .ex canvas { width: 100%; aspect-ratio: 1 / 1; display: block; background: linear-gradient(#56667a, #2e3946); }
   .ex div { padding: 10px 14px; display: flex; justify-content: space-between; }
   .phase { color: var(--accent); font-weight: 700; }
 </style>
@@ -24,7 +24,7 @@
 <body>
 <main>
   <h1>Figure prototype</h1>
-  <div class="note">A test page for a 3D human figure, not part of the app yet. Bright green is the working muscle, faint green is helping.</div>
+  <div class="note">A test page for a 3D human figure, not part of the app yet. Bright green is the working muscle, pale green is helping.</div>
 <div id="err" class="note" style="display:none;color:#ff8a80"></div>
 <script>
   // Show load or WebGL errors on the page so a blank canvas explains itself.
@@ -55,17 +55,26 @@ function stage(canvas, w, h) {
   r.outputColorSpace = THREE.SRGBColorSpace
   r.toneMapping = THREE.ACESFilmicToneMapping
   const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight('#dfe8ff', '#1a1f27', 1.1))
-  const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(6, 10, 9); scene.add(key)
+  scene.add(new THREE.HemisphereLight('#e6edf7', '#3a4350', 0.8))
+  const key = new THREE.DirectionalLight('#ffffff', 2.8); key.position.set(7, 9, 6); scene.add(key)
   const rim = new THREE.DirectionalLight('#8ec5ff', 2.2); rim.position.set(-8, 6, -9); scene.add(rim)
   const fill = new THREE.DirectionalLight('#ffe2c8', 0.6); fill.position.set(-6, -2, 8); scene.add(fill)
   return { r, scene }
 }
+const LINE = new THREE.MeshBasicMaterial({ color: '#10151c', side: THREE.BackSide })
+// a solid with a dark outline: a slightly bigger copy drawn inside out
+function outlined(geo, mat, grow = 0.06) {
+  const m = new THREE.Mesh(geo, mat)
+  geo.computeBoundingSphere()
+  const s = 1 + grow / geo.boundingSphere.radius
+  const e = new THREE.Mesh(geo, LINE); e.scale.setScalar(s); m.add(e)
+  return m
+}
+const ORANGE = new THREE.MeshStandardMaterial({ color: '#f07238', roughness: 0.45 })
 function dumbbell() {
   const g = new THREE.Group()
-  const m = new THREE.MeshStandardMaterial({ color: '#3c4452', roughness: 0.5, metalness: 0.4 })
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 16), new THREE.MeshStandardMaterial({ color: '#b0bac6', metalness: 0.8, roughness: 0.3 })))
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 8), m); w.position.y = s * 0.85; g.add(w) }
+  g.add(outlined(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 16), new THREE.MeshStandardMaterial({ color: '#eef2f6', metalness: 0.5, roughness: 0.3 }), 0.04))
+  for (const s of [-1, 1]) { const w = outlined(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 8), ORANGE); w.position.y = s * 0.85; g.add(w) }
   return g
 }
 
@@ -102,22 +111,22 @@ function phaseOf(t) {
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)))
 const views = EX.map((ex, i) => {
   const canvas = document.getElementById('ex' + i)
-  const { r, scene } = stage(canvas, 600, 400)
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.MeshStandardMaterial({ color: '#232b36', roughness: 1 }))
+  const { r, scene } = stage(canvas, 600, 600)
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.MeshStandardMaterial({ color: '#5d6a7c', roughness: 1 }))
   floor.rotation.x = -Math.PI / 2; floor.position.y = ex.floor; scene.add(floor)
   const f = body.figure(skinMat()); scene.add(f.holder); f.mesh.rotation.y = ex.yaw
   if (ex.lying) {
     f.holder.rotation.x = -Math.PI / 2; f.holder.position.y = 3.4
-    const m = new THREE.MeshStandardMaterial({ color: '#2a303a', roughness: 0.8 })
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.6, 12), m); bench.position.set(0, 1.6, -1.5); scene.add(bench)
+    const m = new THREE.MeshStandardMaterial({ color: '#8593a6', roughness: 0.8 })
+    const bench = outlined(new THREE.BoxGeometry(3.6, 0.6, 12), m, 0.25); bench.position.set(0, 1.6, -1.5); scene.add(bench)
     for (const z of [-6.5, 3.5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5, 0.5), m); l.position.set(0, 0.5, z); scene.add(l) }
   }
   const props = ex.props === 'dumbbells' ? [dumbbell(), dumbbell()]
-    : [new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.4, 24), new THREE.MeshStandardMaterial({ color: '#3c4452', metalness: 0.4, roughness: 0.5 }))]
+    : [outlined(new THREE.CylinderGeometry(0.9, 0.9, 1.4, 24), ORANGE)]
   props.forEach((p) => scene.add(p))
   let stand = null
   if (ex.pinFeet) { body.pose(f, ex.pose(0)); stand = body.boneWorld(f, 'foot.L') }
-  const cam = new THREE.PerspectiveCamera(32, 3 / 2, 0.1, 200)
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 200)
   cam.position.set(...ex.cam); cam.lookAt(...ex.look)
   return { ex, r, scene, f, cam, props, stand, ph: document.getElementById('ph' + i) }
 })
