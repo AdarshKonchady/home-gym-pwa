@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from './domain/defaults'
 import { day } from './domain/program'
 import { fitSession } from './domain/timefit'
-import { allDone, buildSteps, canReorder, doNext, remainingBlocks, setsLeft, skipExercise, type ActiveSession, type Step } from './session'
+import { allDone, buildSteps, startSession, canReorder, doNext, remainingBlocks, setsLeft, skipExercise, type ActiveSession, type Step } from './session'
 
 function session(minutes = 60): ActiveSession {
   const plan = fitSession(day('upper-a'), minutes)
@@ -99,5 +100,15 @@ describe('skipping an exercise during a session', () => {
     const a = skipExercise(session(), 'lateral-raise')
     expect(ids(doNext(a, 5).steps)).not.toContain('lateral-raise')
     expect(ids(buildSteps(a.plan, ['lateral-raise']))).not.toContain('lateral-raise')
+  })
+})
+
+describe('starting a workout', () => {
+  it('the opening treadmill walk counts down from the start', async () => {
+    const plan = { ...fitSession(day('upper-a'), 60), walkSec: 60 }
+    const before = Date.now()
+    const a = await startSession(plan, DEFAULT_SETTINGS)
+    expect(a.steps[0]).toMatchObject({ kind: 'rest', reason: 'walk' })
+    expect(a.restEndsAt).toBeGreaterThanOrEqual(before + 60_000)
   })
 })
