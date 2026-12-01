@@ -1,5 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { DEFAULT_SETTINGS, migrateSettings } from './domain/defaults'
+import { CALIBRATION_SESSIONS } from './domain/calibrate'
+import { EXERCISES } from './domain/exercises'
 import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
 
 export interface SessionRow {
@@ -36,6 +38,21 @@ db.version(1).stores({
   progress: 'exerciseId',
   carry: '++id, group',
   kv: 'key',
+})
+
+// v2: lighter PowerBlock starting weights. A lift still finding its weight (fewer than two sessions)
+// drops to the new start if its old guess was heavier.
+db.version(2).stores({
+  sessions: '++id, dayId, startedAt',
+  sets: '++id, sessionId, exerciseId, at',
+  progress: 'exerciseId',
+  carry: '++id, group',
+  kv: 'key',
+}).upgrade(async (tx) => {
+  await tx.table('progress').toCollection().modify((p: ProgressState) => {
+    const ex = EXERCISES[p.exerciseId]
+    if (ex?.load === 'powerblock' && (p.sessions ?? 0) < CALIBRATION_SESSIONS && p.load > ex.startLoad) p.load = ex.startLoad
+  })
 })
 
 export { DEFAULT_SETTINGS, migrateSettings }

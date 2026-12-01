@@ -13,11 +13,18 @@ export const JUMP_LIMIT = 0.1
 
 const r2 = (x: number) => Math.round(x * 100) / 100
 
-/** Every real PowerBlock Elite EXP setting (lb per hand) for the stages owned. */
-export function powerblockSettings(stage: 1 | 2 | 3, hidden: number[] = []): number[] {
+/** How many 2.5 lb micro weights sit in each handle for a PowerBlock setting (0, 1 or 2). */
+export const pbMicroOf = (v: number) => Math.round((((v - 5) % 10) + 10) % 10 / 2.5)
+
+/**
+ * Every real PowerBlock Elite EXP setting (lb per hand) for the stages owned. With `micro` set, only
+ * the settings reached with that many micro weights left in each handle, so only the pin moves.
+ */
+export function powerblockSettings(stage: 1 | 2 | 3, hidden: number[] = [], micro: number | null = null): number[] {
   const all = [...PB_STAGE1, ...(stage >= 2 ? PB_STAGE2 : []), ...(stage >= 3 ? PB_STAGE3 : [])]
-  const shown = all.filter((v) => !hidden.includes(v))
-  return shown.length ? shown : all.slice(0, 1)
+  const fits = micro == null ? all : all.filter((v) => pbMicroOf(v) === micro)
+  const shown = fits.filter((v) => !hidden.includes(v))
+  return shown.length ? shown : fits.length ? fits.slice(0, 1) : all.slice(0, 1)
 }
 
 /** Every setting for the stage, hidden ones included (for the Gear chips). */
@@ -26,8 +33,8 @@ export function allPowerblockSettings(stage: 1 | 2 | 3): number[] {
 }
 
 /** Jumps bigger than 2.5 lb between the settings in use, e.g. "10→15". */
-export function powerblockGaps(stage: 1 | 2 | 3, hidden: number[] = []): string[] {
-  const s = powerblockSettings(stage, hidden)
+export function powerblockGaps(stage: 1 | 2 | 3, hidden: number[] = [], micro: number | null = null): string[] {
+  const s = powerblockSettings(stage, hidden, micro)
   const out: string[] = []
   for (let i = 1; i < s.length; i++) if (s[i] - s[i - 1] > 2.5) out.push(`${s[i - 1]}→${s[i]}`)
   return out
@@ -86,13 +93,13 @@ export function handleLoads(plates: Record<string, number>, handles: number): nu
 
 export function loadSteps(kind: LoadKind, s: Settings): number[] {
   switch (kind) {
-    case 'powerblock': return powerblockSettings(s.pbStage, s.pbHidden)
+    case 'powerblock': return powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)
     case 'bar':
     case 'ezbar': return barLoads(s.plates)
     case 'leg': return legLoads(s.plates)
     case 'handle': return handleLoads(s.plates, s.handles)
     case 'bodyweight': return [0]
-    case 'bodyweight-plus': return [0, ...powerblockSettings(s.pbStage, s.pbHidden)]
+    case 'bodyweight-plus': return [0, ...powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)]
   }
 }
 

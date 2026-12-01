@@ -3,6 +3,7 @@ import type { Settings } from './types'
 export const DEFAULT_SETTINGS: Settings = {
   pbStage: 1,
   pbHidden: [],
+  pbMicro: null,
   plates: { '2.5': 4, '5': 2 },
   barKg: null,
   ezKg: null,
@@ -29,6 +30,9 @@ export function migrateSettings(saved: Partial<Settings>): Settings {
   if (!['calm', 'build', 'speed', 'maintain'].includes(s.carePhase)) s.carePhase = 'calm'
   s.handles = Math.max(0, Math.min(2, Math.round(Number(s.handles) || 0)))
   if (!Array.isArray(s.pbHidden)) s.pbHidden = []
+  // Leave one micro weight in each handle unless chosen otherwise, so only the pin moves between sets.
+  if (saved.pbMicro === undefined) s.pbMicro = 1
+  else if (s.pbMicro !== null && ![0, 1, 2].includes(s.pbMicro as number)) s.pbMicro = 1
   if (!Array.isArray(s.customGear)) s.customGear = []
   if (typeof s.gear !== 'object' || s.gear == null) s.gear = {}
   // Sessions are built around 20–30 minutes; the old 45-minute default moves to 30 once.

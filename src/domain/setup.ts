@@ -4,7 +4,7 @@
  * setting than the last time that equipment was used waits for the user to change it.
  */
 import { exercise } from './exercises'
-import { snapLoad } from './equipment'
+import { loadSteps, snapLoad } from './equipment'
 import type { Exercise, SetLog, Settings, Slot } from './types'
 
 type StepLike =
@@ -24,8 +24,12 @@ export function setupKey(ex: Pick<Exercise, 'load' | 'pattern'>, load: number): 
   }
 }
 
-export const warmLoadOf = (ex: Exercise, pct: number, loads: Record<string, number>, s: Settings) =>
-  snapLoad(ex.load, s, (loads[ex.id] ?? ex.startLoad) * pct)
+/** A warm-up weight: the heaviest setting at or under the share of the working weight, and lighter than it. */
+export function warmLoadOf(ex: Exercise, pct: number, loads: Record<string, number>, s: Settings): number {
+  const work = loads[ex.id] ?? ex.startLoad
+  const below = loadSteps(ex.load, s).filter((v) => v <= work * pct + 1e-9 && v < work - 1e-9)
+  return below.length ? below[below.length - 1] : snapLoad(ex.load, s, work * pct)
+}
 
 /** The weight a step uses (or used): the logged weight for a done set, else today's weight. */
 function loadAt(st: StepLike, loads: Record<string, number>, logs: SetLog[], s: Settings): number | null {

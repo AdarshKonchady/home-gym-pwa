@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from './defaults'
-import { powerblockSetup, powerblockSteps } from './equipment'
-import { setupChange } from './setup'
+import { DEFAULT_SETTINGS, migrateSettings } from './defaults'
+import { powerblockSettings, powerblockSetup, powerblockSteps, stepUp } from './equipment'
+import { exercise } from './exercises'
+import { bigJump, onGrid } from './overload'
+import { setupChange, warmLoadOf } from './setup'
 import type { Slot } from './types'
 
 const slot = (exerciseId: string) => ({ exerciseId, repMin: 8, repMax: 12 }) as Slot
@@ -51,5 +53,48 @@ describe('weight changes between sets', () => {
     const steps = [work('incline-db-press'), rest, work('incline-db-press', 1)]
     const logs = [{ sessionId: 1, exerciseId: 'incline-db-press', setIndex: 0, load: 20, reps: 10, rir: 1, at: 0 }]
     expect(setupChange(steps, 2, { 'incline-db-press': 25 }, logs, s)).toEqual({ key: 'powerblock', from: 20, to: 25 })
+  })
+})
+
+describe('leaving the micro weights in', () => {
+  const kept = { ...DEFAULT_SETTINGS, pbMicro: 1 }
+
+  it('offers only the settings reached by moving the pin', () => {
+    expect(powerblockSettings(1, [], 1)).toEqual([7.5, 17.5, 27.5, 37.5, 47.5])
+    expect(powerblockSettings(1, [], 0)).toEqual([5, 15, 25, 35, 45])
+    expect(powerblockSettings(2, [], 2)).toEqual([10, 20, 30, 40, 50, 60, 70])
+    expect(stepUp('powerblock', kept, 17.5)).toBe(27.5)
+  })
+
+  it('keeps one in each handle for saved settings from before the choice existed', () => {
+    expect(migrateSettings({}).pbMicro).toBe(1)
+    expect(migrateSettings({ pbMicro: null }).pbMicro).toBeNull()
+    expect(migrateSettings({ pbMicro: 2 }).pbMicro).toBe(2)
+  })
+
+  it('moves a saved weight onto the pin-only settings', () => {
+    expect(onGrid('db-bench', kept, 30)).toBe(27.5)
+    expect(onGrid('db-bench', kept, 20)).toBe(17.5)
+    expect(onGrid('chinup', kept, 0)).toBe(0)
+  })
+
+  it('never changes the micro weights between sets', () => {
+    expect(powerblockSteps(17.5, 27.5)).toEqual(['Selector pin in the white rail (2nd)'])
+    expect(powerblockSteps(27.5, 7.5)).toEqual(['Selector pin out (handle only)'])
+  })
+
+  it('warms up lighter than the working weight', () => {
+    const w = warmLoadOf(exercise('incline-db-press'), 0.75, { 'incline-db-press': 17.5 }, kept)
+    expect(w).toBe(7.5)
+  })
+
+  it('builds reps before a compound PowerBlock lift jumps 10 lb', () => {
+    expect(bigJump(exercise('db-bench'), kept, 17.5)).not.toBeNull()
+    expect(bigJump(exercise('db-bench'), DEFAULT_SETTINGS, 17.5)).toBeNull()
+  })
+
+  it('starts the presses light', () => {
+    expect(exercise('db-bench').startLoad).toBeLessThanOrEqual(20)
+    expect(onGrid('db-bench', kept, exercise('db-bench').startLoad)).toBe(17.5)
   })
 })

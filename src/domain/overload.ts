@@ -1,4 +1,4 @@
-import { effectiveLoad, JUMP_LIMIT, nextJump, stepDown, stepUp, maxLoad } from './equipment'
+import { effectiveLoad, JUMP_LIMIT, nextJump, snapLoad, stepDown, stepUp, maxLoad } from './equipment'
 import { exercise } from './exercises'
 import type { CarePhase, Exercise, ProgressState, Settings, SetLog, Slot } from './types'
 
@@ -71,11 +71,23 @@ export function afterMorningCheck(cur: ProgressState, slot: Slot, used: number, 
     note: ex.hold ? 'Sore next morning — press at about 50% effort next time' : 'Sore next morning — one step lighter next time' }
 }
 
-/** Small lifts whose next weight is a big relative jump build reps first. */
+/** A next weight more than this much heavier is too big a jump for a compound lift (10 lb steps with the micro weights left in). */
+export const COMPOUND_JUMP_LIMIT = 0.25
+
+/** Lifts whose next weight is a big relative jump build reps first. */
 export function bigJump(ex: Exercise, settings: Settings, load: number): number | null {
-  if (ex.kind !== 'isolation' || ex.hold || ex.load === 'bodyweight' || ex.load === 'bodyweight-plus') return null
+  if (ex.hold || ex.load === 'bodyweight' || ex.load === 'bodyweight-plus') return null
+  // compound lifts on bars keep their own two-session rule
+  if (ex.kind !== 'isolation' && ex.load !== 'powerblock') return null
   const j = nextJump(ex.load, settings, load)
-  return j > JUMP_LIMIT && Number.isFinite(j) ? j : null
+  const limit = ex.kind === 'isolation' ? JUMP_LIMIT : COMPOUND_JUMP_LIMIT
+  return j > limit && Number.isFinite(j) ? j : null
+}
+
+/** The weight to use for a target: snapped to a setting the gear can make now (gear or micro weights may have changed). */
+export function onGrid(exerciseId: string, settings: Settings, load: number): number {
+  const ex = exercise(exerciseId)
+  return ex.load === 'bodyweight' ? load : snapLoad(ex.load, settings, load)
 }
 
 const e1 = (load: number, reps: number) => load * (1 + reps / 30)
