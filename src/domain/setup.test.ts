@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, migrateSettings } from './defaults'
 import { powerblockSettings, powerblockSetup, powerblockSteps, stepUp } from './equipment'
 import { exercise } from './exercises'
 import { bigJump, onGrid } from './overload'
-import { setupChange, warmLoadOf } from './setup'
+import { fitToHandles, microInHandles, setupChange, warmLoadOf } from './setup'
 import type { Slot } from './types'
 
 const slot = (exerciseId: string) => ({ exerciseId, repMin: 8, repMax: 12 }) as Slot
@@ -96,5 +96,26 @@ describe('leaving the micro weights in', () => {
   it('starts the presses light', () => {
     expect(exercise('db-bench').startLoad).toBeLessThanOrEqual(20)
     expect(onGrid('db-bench', kept, exercise('db-bench').startLoad)).toBe(17.5)
+  })
+})
+
+describe('keeping the micro weights that are in the handles', () => {
+  const log = (exerciseId: string, load: number) => ({ exerciseId, load })
+
+  it('reads them from the last PowerBlock set', () => {
+    expect(microInHandles([log('db-bench', 17.5), log('db-shoulder-press', 30)])).toBe(2)
+    expect(microInHandles([log('db-row', 25), log('chinup', 0)])).toBe(0)
+    expect(microInHandles([log('chinup', 0)])).toBeNull()
+    expect(microInHandles([])).toBeNull()
+  })
+
+  it('moves only the PowerBlock weights onto that grid', () => {
+    const two = { ...s, pbMicro: 2 }
+    const out = fitToHandles({ 'db-shoulder-press': 17.5, 'db-bench': 30, chinup: 0 }, two)
+    expect(out['db-shoulder-press']).toBe(20)
+    expect(out['db-bench']).toBe(30)
+    expect(out.chinup).toBe(0)
+    // from 30 to the shoulder press is then only the pin
+    expect(powerblockSteps(30, out['db-shoulder-press'])).toEqual(['Selector pin in the black rail (1st)'])
   })
 })

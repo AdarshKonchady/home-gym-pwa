@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { db, DEFAULT_SETTINGS, loadSettings, requestPersistence } from './db'
+import { db, DEFAULT_SETTINGS, loadSettings, patchSettings, requestPersistence } from './db'
 import { hasExercise, registerCustomExercises } from './domain/exercises'
 import { day, setCarePhase, setProgramOverrides, type ProgramOverrides } from './domain/program'
+import { fitToHandles, microInHandles } from './domain/setup'
 import type { Exercise, Settings } from './domain/types'
 import { fmtClock, useNow } from './lib/device'
 import { historyIdx, match, navigate, useLocation } from './lib/router'
@@ -75,6 +76,19 @@ export default function App() {
   const first = useRef(true)
 
   useEffect(() => { saveActive(active) }, [active])
+  // A workout saved before the micro-weight setting: keep the micro weights that are in the handles now
+  // (from its last PowerBlock set) and move its PowerBlock weights onto the settings that allows.
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!settings || !active || active.handles !== undefined) return
+    const fit = (s: Settings) => setActive({ ...active, loads: fitToHandles(active.loads, s), handles: s.pbMicro ?? null })
+    const seen = settings.pbMicroPicked ? null : microInHandles(active.logs)
+    if (seen == null || seen === (settings.pbMicro ?? null)) { fit(settings); return }
+    // save the setting first; this runs again once it's saved
+    if (asked.current) return
+    asked.current = true
+    patchSettings({ pbMicro: seen }).catch(() => fit({ ...settings, pbMicro: seen }))
+  }, [settings, active])
   useEffect(() => { void requestPersistence() }, [])
   useEffect(() => { setVoiceEnabled(!!settings?.voice) }, [settings?.voice])
   // reopening the app mid-workout drops you back into it (Today stays underneath for the back button)
@@ -99,7 +113,7 @@ export default function App() {
   setCarePhase(s.carePhase)
 
   const startWorkout = (a: ActiveSession) => {
-    setActive({ ...a, startIdx: historyIdx() })
+    setActive({ ...a, startIdx: historyIdx(), handles: s.pbMicro ?? null })
     navigate('/workout')
   }
 
@@ -115,6 +129,8 @@ export default function App() {
   // ---- workout
   if (path.startsWith('/workout')) {
     if (!active) return <Redirect to="/" />
+    // wait for the weights to be fitted to the handles (and the setting saved) before showing a set
+    if (active.handles === undefined) return <div className="app" aria-busy="true" />
     const view = path === '/workout/moves' ? 'moves' : path === '/workout/done' || active.finished ? 'done' : 'run'
     return <div className="app"><Player active={active} setActive={setActive} settings={s} view={view} sheet={query.get('sheet')} focus={query.get('focus')} /></div>
   }

@@ -87,6 +87,8 @@ export interface Settings {
   pbHidden: number[]
   /** Micro weights left in each PowerBlock handle (0–2), so only the pin moves; null = change them as needed. */
   pbMicro?: number | null
+  /** pbMicro was chosen on the Gear screen, not worked out from the weights logged. */
+  pbMicroPicked?: boolean
   /** Plate size -> count owned. Keys are kg ("2.5") or pounds with a suffix ("5lb"). */
   plates: Record<string, number>
   /** Weighed bar weights; null = not weighed yet (a guess is used for charts and warm-ups). */
