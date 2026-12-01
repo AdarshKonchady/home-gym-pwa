@@ -444,7 +444,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       {swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
     </div>
   )
-  const demo = <Demo demo={ex.demo} ex={ex} at={hold ? undefined : st.u} detail={view === 'details' || logging} crop={view === 'focus' && !logging} label={`Animated demo: ${ex.name}`} />
+  const demo = <Demo demo={ex.demo} ex={ex} at={hold ? undefined : st.u} detail={view === 'details' && !logging} crop={view === 'focus' && !logging} label={`Animated demo: ${ex.name}`} />
 
   if (gate) {
     return (
@@ -521,19 +521,18 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       </div>
 
       <div className="card between" style={{ gap: 12, '--pc': color } as React.CSSProperties}>
-        <div className="ring" style={{ width: '6.5rem', height: '6.5rem', background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
-          <div style={{ width: '5.5rem', height: '5.5rem' }}>
-            <div className="big-num clock" style={{ fontSize: hold && !ready && !logging ? '2.25rem' : '1.75rem' }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
+        <div className="ring" style={{ width: 'min(6.5rem, 25vw)', height: 'min(6.5rem, 25vw)', background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
+          <div style={{ width: 'calc(100% - 0.75rem)', height: 'calc(100% - 0.75rem)' }}>
+            <div className="big-num clock" style={{ fontSize: hold && !ready && !logging ? 'min(2.25rem, 9vw)' : 'min(1.75rem, 7vw)' }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
             <div className="small muted" style={{ fontSize: '0.75rem' }}>{hold && !ready && !logging ? 'seconds left' : `of ${fmtClock(workSec)}`}</div>
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="tempo-word small-word">{logging ? (stage === 'done' ? 'Done' : 'Stopped') : word}</div>
-          <div style={{ fontFamily: 'var(--head)', fontSize: '1.25rem', fontWeight: 700, marginTop: 2 }}>
+          <div style={{ fontFamily: 'var(--head)', fontSize: '1.125rem', fontWeight: 700, marginTop: 2 }}>
             {hold ? (press ? `Hold ${goal} s at about 70%` : `${goal} s at an easy pace`) : <>Rep {repNow || '–'} <span className="muted" style={{ fontSize: '0.9375rem' }}>of {goal}{sides > 1 ? ` · side ${st.side}` : ''}</span></>}
           </div>
-          <div className="small muted" style={{ marginTop: 2 }}>{logging ? 'Log the set below' : beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>
-          <div className="small muted">{workoutLeft}</div>
+          {!logging && <div className="small muted" style={{ marginTop: 2 }}>{beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
           {!logging && <button className="chip" onClick={paused ? resume : pause} style={{ fontWeight: 600 }} aria-label={paused ? 'Resume the set timer' : 'Pause the set timer'}>{paused ? 'Resume' : 'Pause'}</button>}
