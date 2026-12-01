@@ -523,7 +523,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       <div className="card between" style={{ gap: 12, '--pc': color } as React.CSSProperties}>
         <div className="ring" style={{ width: '6.5rem', height: '6.5rem', background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
           <div style={{ width: '5.5rem', height: '5.5rem' }}>
-            <div className="big-num" style={{ fontSize: hold && !ready && !logging ? '2.25rem' : '1.75rem' }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
+            <div className="big-num clock" style={{ fontSize: hold && !ready && !logging ? '2.25rem' : '1.75rem' }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
             <div className="small muted" style={{ fontSize: '0.75rem' }}>{hold && !ready && !logging ? 'seconds left' : `of ${fmtClock(workSec)}`}</div>
           </div>
         </div>
@@ -704,7 +704,7 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         <div className="ring" style={{ width: 'min(15rem, 82vw)', height: 'min(15rem, 82vw)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
           <div style={{ width: 'calc(100% - 1.5rem)', height: 'calc(100% - 1.5rem)', background: 'var(--bg)' }}>
             <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
-            <div className="big-num" style={{ fontSize: 'min(4rem, 19vw)', letterSpacing: -1 }}>{fmtClock(left)}</div>
+            <div className="big-num clock" style={{ fontSize: 'min(4rem, 19vw)', letterSpacing: -1 }}>{fmtClock(left)}</div>
             <div className="muted" style={{ fontSize: '0.9375rem', textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
         </div>
