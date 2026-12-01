@@ -10,7 +10,7 @@ import { tempoOf } from '../demo/anatomy'
 import { cueKey, cueWord, INTRO_SEC, READY_SEC, setSecOf, spokenCue, tempoAt, tempoSegs, type TempoKind, type TempoOrder, type TempoSeg, type TempoState } from '../domain/tempo'
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
 import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
-import { abandonSession, canReorder, doNext, finishSession, type ActiveSession, type Step } from '../session'
+import { abandonSession, allDone, canReorder, doNext, finishSession, setsLeft, skipExercise, type ActiveSession, type Step } from '../session'
 import { IconCheck, IconClose, IconGrid, IconPlay, IconSwap } from './Icons'
 import { goBack, goBackTo, navigate, withQuery } from '../lib/router'
 import { MovesGrid, type MoveItem } from './MovesGrid'
@@ -73,6 +73,12 @@ export function Player({ active: a, setActive, settings, view, sheet, focus }: {
     const s = next.steps[i]
     setActive({ ...next, idx: i, restEndsAt: s.kind === 'rest' ? Date.now() + s.sec * 1000 : null, restPausedMs: null })
   }
+  /** Drop the rest of an exercise today; when nothing is left, the workout is done. */
+  const skip = (id: string) => {
+    const next = skipExercise(a, id)
+    if (allDone(next)) finish({ ...next, idx: Math.max(0, next.steps.length - 1) }, true)
+    else setActive(next)
+  }
   /** Leave the workout and land on the screen it was started from, without workout screens left in "back". */
   const exit = () => {
     const to = a.startIdx ?? 0
@@ -81,17 +87,19 @@ export function Player({ active: a, setActive, settings, view, sheet, focus }: {
   }
 
   if (view === 'done') return <Summary a={a} settings={settings} onDone={exit} />
-  if (view === 'moves') return <SessionMoves a={a} settings={settings} setActive={setActive} focus={focus} />
+  if (view === 'moves') return <SessionMoves a={a} settings={settings} setActive={setActive} focus={focus} onSkip={skip} />
 
   const confirmEnd = sheet === 'end'
+  // a skip can put another exercise at the same position, so the screen starts fresh
+  const key = `${a.idx}-${a.skipped?.length ?? 0}`
   return (
     <main className="screen" style={{ gap: 10 }}>
       <Header a={a} onClose={() => navigate(withQuery('sheet', 'end'))} onMoves={() => navigate('/workout/moves')} />
       {step.kind === 'work'
-        ? <Work key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} />
+        ? <Work key={key} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} onSkip={() => skip(step.slot.exerciseId)} />
         : step.kind === 'warmup'
-          ? <Warmup key={a.idx} a={a} step={step} settings={settings} onDone={() => advance(a)} />
-          : <Rest key={a.idx} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} />}
+          ? <Warmup key={key} a={a} step={step} settings={settings} onDone={() => advance(a)} onSkip={() => skip(step.slot.exerciseId)} />
+          : <Rest key={key} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} onSkip={skip} />}
       {confirmEnd && (
         <>
           <div className="sheet-backdrop" onClick={() => goBack('/workout')} />
@@ -126,18 +134,44 @@ function ActionBar({ label, onClick, icon, secondary }: { label: string; onClick
   )
 }
 
-function SessionMoves({ a, settings, setActive, focus }: { a: ActiveSession; settings: Settings; setActive: (a: ActiveSession) => void; focus: string | null }) {
+/** Asks before dropping the rest of an exercise today. */
+function SkipCard({ a, id, onSkip, onKeep }: { a: ActiveSession; id: string; onSkip: () => void; onKeep: () => void }) {
+  const ex = exercise(id)
+  const n = setsLeft(a, id)
+  const partner = a.plan.blocks.find((b) => b.items.some((s) => s.exerciseId === id))?.items
+    .find((s) => s.exerciseId !== id && !(a.skipped ?? []).includes(s.exerciseId))
+  return (
+    <div className="card" role="group" aria-label={`Skip ${ex.name}`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <h2 style={{ fontSize: 17 }}>Skip {ex.name} today?</h2>
+      <div className="small muted">
+        {n > 0 ? `The ${n} ${n === 1 ? 'set' : 'sets'} left get dropped. ` : ''}It shows as skipped in your history, and its weight stays the same for next time.
+        {partner ? ` ${exercise(partner.exerciseId).name} carries on by itself.` : ''}
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn accent-outline" style={{ flex: 1 }} onClick={onSkip}>Skip it</button>
+        <button className="btn" style={{ flex: 1 }} onClick={onKeep}>Keep it</button>
+      </div>
+    </div>
+  )
+}
+
+function SessionMoves({ a, settings, setActive, focus, onSkip }: { a: ActiveSession; settings: Settings; setActive: (a: ActiveSession) => void; focus: string | null; onSkip: (id: string) => void }) {
   const onClose = () => goBack('/workout')
   const reorder = canReorder(a)
   const lastWorkIdx = (b: number) => a.steps.reduce((m, s, i) => (s.kind === 'work' && s.block === b ? i : m), -1)
   const cur = nextWork(a, a.idx)?.block
+  const skipped = a.skipped ?? []
   const items: MoveItem[] = a.plan.blocks.flatMap((b, bi) => {
     const done = lastWorkIdx(bi) < a.idx
-    const status: MoveItem['status'] = done ? 'done' : bi === cur ? 'now' : 'todo'
-    return b.items.map((s) => ({
-      slot: { ...s, restSec: b.restSec }, load: a.loads[s.exerciseId], status, superset: b.items.length > 1,
-      onDoNext: reorder && status === 'todo' ? () => { setActive(doNext(a, bi)); goBack('/workout', focus != null ? 2 : 1) } : undefined,
-    }))
+    const blockStatus: MoveItem['status'] = done ? 'done' : bi === cur ? 'now' : 'todo'
+    return b.items.map((s) => {
+      const status: MoveItem['status'] = skipped.includes(s.exerciseId) ? 'skipped' : blockStatus
+      return {
+        slot: { ...s, restSec: b.restSec }, load: a.loads[s.exerciseId], status, superset: b.items.length > 1,
+        onDoNext: reorder && status === 'todo' ? () => { setActive(doNext(a, bi)); goBack('/workout', focus != null ? 2 : 1) } : undefined,
+        onSkip: status === 'now' || status === 'todo' ? () => onSkip(s.exerciseId) : undefined,
+      }
+    })
   })
   return (
     <MovesGrid title="Today's moves" settings={settings} onClose={onClose} items={items}
@@ -209,7 +243,7 @@ function PhaseBar({ segs, kind, frac }: { segs: TempoSeg[]; kind: TempoKind | nu
   )
 }
 
-function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: WorkStep; settings: Settings; setActive: (a: ActiveSession) => void; onDone: (a: ActiveSession) => void }) {
+function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSession; step: WorkStep; settings: Settings; setActive: (a: ActiveSession) => void; onDone: (a: ActiveSession) => void; onSkip: () => void }) {
   const ex = exercise(step.slot.exerciseId)
   const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
   const deload = !!a.plan.cycle?.deload
@@ -223,6 +257,8 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const [reps, setReps] = useState(goal)
   const [rir, setRir] = useState(deload || hold ? 3 : gentle ? 2 : 1)
   const [swapOpen, setSwapOpen] = useState(false)
+  const [skipOpen, setSkipOpen] = useState(false)
+  const pausedForSkip = useRef(false)
   const [view, setViewState] = useState(readView)
   const setView = (v: TempoView) => { setViewState(v); saveView(v) }
   // once the reps are done (or they stop early) the screen is for logging the set
@@ -354,6 +390,16 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     }
     onDone(next)
   }
+  /** Asking about a skip pauses the set; keeping the exercise picks it up again. */
+  const openSkip = () => {
+    setSwapOpen(false)
+    if (!paused && !logging && !waiting) { stopSpeaking(); setPausedAt(performance.now()); pausedForSkip.current = true }
+    setSkipOpen(true)
+  }
+  const keep = () => {
+    setSkipOpen(false)
+    if (pausedForSkip.current) { pausedForSkip.current = false; resume() }
+  }
   const swaps = ex.swaps.filter((id) => hasExercise(id) && swapFits(ex, exercise(id), settings, load ?? ex.startLoad))
   const swap = (toId: string) => {
     const to = exercise(toId)
@@ -385,11 +431,13 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         <div className="small muted" style={{ marginTop: 2 }}>Set {step.round + 1} of {step.rounds} · {hold ? repLabel : `${formatLoad(ex.load, settings, load)} · ${repLabel}`}</div>
       </div>
       <div className="row" style={{ gap: 6, flexShrink: 0 }}>
-        {swaps.length > 0 && <button className="btn icon" onClick={() => setSwapOpen((x) => !x)} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
+        <button className="chip" onClick={() => (skipOpen ? keep() : openSkip())} aria-expanded={skipOpen} aria-label={`Skip ${ex.name}`}>Skip</button>
+        {swaps.length > 0 && <button className="btn icon" onClick={() => { setSkipOpen(false); setSwapOpen((x) => !x) }} aria-label="Swap exercise" aria-expanded={swapOpen}><IconSwap /></button>}
         {toggle && <button className="chip" onClick={() => setView(toggle)} style={{ fontWeight: 600 }}>{toggle === 'details' ? 'Details' : 'Focus'}</button>}
       </div>
     </div>
   )
+  const skipCard = skipOpen && <SkipCard a={a} id={ex.id} onSkip={onSkip} onKeep={keep} />
   const swapCard = swapOpen && (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="small muted">Swap for the rest of today (same muscles):</div>
@@ -403,6 +451,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       <>
         {title(null)}
         {swapCard}
+        {skipCard}
         <ChangeCard c={gate} ex={ex} settings={settings} />
         <div className="demo">{demo}</div>
         {!hold && <div className="stepper">
@@ -420,6 +469,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       <>
         {title('details')}
         {swapCard}
+        {skipCard}
         <div className="tempo-focus" style={{ '--pc': color } as React.CSSProperties} aria-live="off">
           <div className="tempo-word">{word}</div>
           <div className="small muted" style={{ minHeight: 18 }}>{beatLine}</div>
@@ -455,6 +505,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       </div>
       {title(logging ? null : 'focus')}
       {swapCard}
+      {skipCard}
 
       <div className="row" style={{ gap: 6 }}>
         {Array.from({ length: step.rounds }, (_, i) => {
@@ -554,7 +605,8 @@ function LoggedSet({ a, setActive, settings }: { a: ActiveSession; setActive: (a
   )
 }
 
-function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmStep; settings: Settings; onDone: () => void }) {
+function Warmup({ a, step, settings, onDone, onSkip }: { a: ActiveSession; step: WarmStep; settings: Settings; onDone: () => void; onSkip: () => void }) {
+  const [skipOpen, setSkipOpen] = useState(false)
   const ex = exercise(step.slot.exerciseId)
   const load = warmLoad(a, step, settings)
   const label = formatLoad(ex.load, settings, load)
@@ -571,10 +623,14 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
         <Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} />
         <div className="small" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Warm-up {step.index + 1} of {step.of}</div>
       </div>
-      <div>
-        <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
-        <div className="small muted" style={{ marginTop: 2 }}>Easy, crisp reps to groove the movement. Not logged.</div>
+      <div className="between">
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontSize: 24 }}>{ex.name}</h1>
+          <div className="small muted" style={{ marginTop: 2 }}>Easy, crisp reps to groove the movement. Not logged.</div>
+        </div>
+        <button className="chip" style={{ flexShrink: 0 }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${ex.name}`}>Skip</button>
       </div>
+      {skipOpen && <SkipCard a={a} id={ex.id} onSkip={onSkip} onKeep={() => setSkipOpen(false)} />}
       <div className="card between">
         <div>
           <div className="small muted">Warm-up · about {shareWords(share)} of today's {formatLoad(ex.load, settings, work)}</div>
@@ -587,7 +643,8 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
   )
 }
 
-function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: Extract<Step, { kind: 'rest' }>; settings: Settings; setActive: (a: ActiveSession) => void; onDone: () => void }) {
+function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSession; step: Extract<Step, { kind: 'rest' }>; settings: Settings; setActive: (a: ActiveSession) => void; onDone: () => void; onSkip: (id: string) => void }) {
+  const [skipOpen, setSkipOpen] = useState(false)
   const now = useNow(200)
   const endsAt = a.restEndsAt ?? now + step.sec * 1000
   const paused = a.restPausedMs != null
@@ -662,7 +719,9 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
               <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps} · {setupHint(nex.load, settings, nextLoad, nex)}</div>
               <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>
             </div>
+            <button className="chip" style={{ flexShrink: 0, alignSelf: 'center' }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${nex.name}`}>Skip</button>
           </div>
+          {skipOpen && <SkipCard a={a} id={nex.id} onSkip={() => onSkip(nex.id)} onKeep={() => setSkipOpen(false)} />}
           {nextChange && <ChangeCard c={nextChange} ex={nex} settings={settings} />}
         </>
       )}
@@ -717,6 +776,11 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
           </div>
           {painNote && <div className="small" style={{ color: pain! <= 3 ? 'var(--accent)' : 'var(--rest)' }}>{painNote}</div>}
           {a.plan.dayId === 'care-triceps' && <div className="small muted">Tomorrow morning, Today asks how the elbow feels. Soreness that shows up overnight counts too.</div>}
+        </div>
+      )}
+      {!!a.skipped?.length && (
+        <div className="card tight small">
+          <span className="muted">Skipped today: </span>{a.skipped.map((id) => exercise(id).name).join(', ')}
         </div>
       )}
       <div className="scroll">

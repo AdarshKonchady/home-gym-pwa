@@ -11,6 +11,8 @@ export interface SessionRow {
   startedAt: number
   endedAt?: number
   plan: SessionPlan
+  /** Exercises skipped during the workout. */
+  skipped?: string[]
 }
 
 export interface CarryRow {

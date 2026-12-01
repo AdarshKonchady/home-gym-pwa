@@ -77,6 +77,11 @@ export function Progress({ settings }: { settings: Settings }) {
   const lastPain = [...pains].reverse().find((p) => p.dayId === 'care-triceps')
   const SCALE = WEEKLY_SET_TARGET.max
 
+  // exercises skipped mid-workout in the last four weeks, most often first
+  const skipCounts = new Map<string, number>()
+  for (const s of sessions) if (s.endedAt && s.startedAt >= Date.now() - 28 * 86_400_000) for (const id of s.skipped ?? []) skipCounts.set(id, (skipCounts.get(id) ?? 0) + 1)
+  const skips = [...skipCounts].sort((x, y) => y[1] - x[1])
+
   const prs = logged.map((id) => {
     const ls = gymSets.filter((s) => s.exerciseId === id)
     const best = ls.reduce((b, l) => (setE1rm(l, settings) > setE1rm(b, settings) ? l : b), ls[0])
@@ -144,13 +149,28 @@ export function Progress({ settings }: { settings: Settings }) {
         </>
       )}
 
+      {skips.length > 0 && (
+        <>
+          <div className="section-label">Skipped in the last 4 weeks</div>
+          {skips.map(([id, n]) => (
+            <div key={id} className="card tight between" style={{ fontSize: 14 }}>
+              <span>{safeExName(id)}</span>
+              <span className="muted">{n === 1 ? 'once' : `${n} times`}</span>
+            </div>
+          ))}
+        </>
+      )}
+
       {sessions.length > 0 && (
         <>
           <div className="section-label">History</div>
           {sessions.slice(0, 12).map((s) => (
-            <div key={s.id} className="card tight between small">
-              <span>{new Date(s.startedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {safeName(s.dayId)}</span>
-              <span className="muted">{s.endedAt ? `${Math.round((s.endedAt - s.startedAt) / 60000)} min · ${sets.filter((x) => x.sessionId === s.id).length} sets` : 'not finished'}</span>
+            <div key={s.id} className="card tight small">
+              <div className="between">
+                <span>{new Date(s.startedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {safeName(s.dayId)}</span>
+                <span className="muted">{s.endedAt ? `${Math.round((s.endedAt - s.startedAt) / 60000)} min · ${sets.filter((x) => x.sessionId === s.id).length} sets` : 'not finished'}</span>
+              </div>
+              {!!s.skipped?.length && <div className="muted" style={{ marginTop: 4 }}>Skipped: {s.skipped.map(safeExName).join(', ')}</div>}
             </div>
           ))}
         </>
@@ -162,4 +182,8 @@ export function Progress({ settings }: { settings: Settings }) {
 
 function safeName(id: string) {
   try { return day(id).name } catch { return id }
+}
+
+function safeExName(id: string) {
+  try { return exercise(id).name } catch { return id }
 }
