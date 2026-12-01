@@ -24,7 +24,7 @@ export function CareScreen({ settings }: { settings: Settings }) {
       <SubHeader title="Triceps care" onBack={back} />
       <div>
         <div className="eyebrow">For rollover shots without elbow pain</div>
-        <h1 style={{ fontSize: 28 }}>Care phases</h1>
+        <h1 style={{ fontSize: '1.875rem' }}>Care phases</h1>
       </div>
       {!settings.care && (
         <div className="card between" style={{ gap: 12 }}>
@@ -95,7 +95,7 @@ export function TrainingDays({ settings }: { settings: Settings }) {
   return (
     <main className="screen">
       <SubHeader title="Your week" onBack={back} />
-      <h1 style={{ fontSize: 28 }}>Training days</h1>
+      <h1 style={{ fontSize: '1.875rem' }}>Training days</h1>
       <div className="small muted">Pick four days. The app places Upper A, Lower A, Upper B and Lower B on them.</div>
       <div role="group" aria-label="Training days" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
         {WEEK_LABELS.map(([d, label]) => {
@@ -104,7 +104,7 @@ export function TrainingDays({ settings }: { settings: Settings }) {
             <button key={d} aria-pressed={on} aria-label={`${LONG_DAY[d]}${on ? `, ${day(week[d] ?? 'upper-a').name}` : ', rest'}`} onClick={() => toggleTrain(d)}
               style={{ minHeight: 64, borderRadius: 10, border: on ? '2px solid var(--accent)' : '1px solid var(--line)', background: on ? 'rgba(200,242,90,0.12)' : 'var(--card)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 0 }}>
               <span className="small" style={{ color: 'var(--muted)' }}>{label}</span>
-              <span style={{ fontWeight: 700, fontSize: 13, color: on ? 'var(--accent)' : 'var(--faint)' }}>{on && valid ? SHORT[week[d] ?? ''] ?? '' : on ? '✓' : care.includes(d) ? 'care' : '—'}</span>
+              <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: on ? 'var(--accent)' : 'var(--faint)' }}>{on && valid ? SHORT[week[d] ?? ''] ?? '' : on ? '✓' : care.includes(d) ? 'care' : '—'}</span>
             </button>
           )
         })}
@@ -117,12 +117,12 @@ export function TrainingDays({ settings }: { settings: Settings }) {
           const on = foos.includes(d)
           return (
             <button key={d} aria-pressed={on} aria-label={`${LONG_DAY[d]} foosball`} onClick={() => toggleFoos(d)}
-              style={{ minHeight: 48, borderRadius: 10, border: on ? '2px solid var(--info)' : '1px solid var(--line)', background: on ? 'rgba(142,197,255,0.12)' : 'var(--card)', fontWeight: 600, fontSize: 13, color: on ? 'var(--info)' : 'var(--muted)' }}>{label}</button>
+              style={{ minHeight: 48, borderRadius: 10, border: on ? '2px solid var(--info)' : '1px solid var(--line)', background: on ? 'rgba(142,197,255,0.12)' : 'var(--card)', fontWeight: 600, fontSize: '0.9375rem', color: on ? 'var(--info)' : 'var(--muted)' }}>{label}</button>
           )
         })}
       </div>
       {valid && heavy && (
-        <div className="card small" style={{ fontSize: 13 }}>
+        <div className="card small" style={{ fontSize: '0.9375rem' }}>
           {foos.length
             ? `${day(heavy[1]!).name}, your hardest day on the triceps, is on ${LONG_DAY[Number(heavy[0])]}, kept off foosball nights and the day before them where possible.`
             : `${day(heavy[1]!).name} is your hardest day on the triceps. Add foosball nights and it's kept away from them.`}

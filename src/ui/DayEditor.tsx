@@ -22,7 +22,7 @@ function Stepper({ label, value, onChange, min, max, step = 1, fmt = String }: {
       <div className="small muted" style={{ marginBottom: 4 }}>{label}</div>
       <div className="stepper" style={{ minHeight: 44 }}>
         <button aria-label={`Less ${label}`} onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min}>−</button>
-        <span className="val" style={{ fontSize: 15 }}>{fmt(value)}</span>
+        <span className="val" style={{ fontSize: '1.0625rem' }}>{fmt(value)}</span>
         <button aria-label={`More ${label}`} onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max}>+</button>
       </div>
     </div>
@@ -151,7 +151,7 @@ export function DayEditor({ dayId, view, overrides, customExercises, settings }:
               <div className="between">
                 <button className="row" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', flex: 1, minHeight: 44 }} onClick={() => setOpen(isOpen ? null : i)} aria-expanded={isOpen}>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 15 }}>{i + 1}. {e.name}</div>
+                    <div style={{ fontWeight: 600, fontSize: '1.0625rem' }}>{i + 1}. {e.name}</div>
                     <div className="small muted">{s.sets} × {s.repMin}–{s.repMax} · {fmtClock(s.restSec)} rest</div>
                   </div>
                 </button>
@@ -219,7 +219,7 @@ function CustomExerciseForm({ settings, existing, onCancel, onSaved }: { setting
         <div style={{ width: 44 }} />
       </div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label className="small muted">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Close-grip DB press" style={{ ...sel, marginTop: 4, fontSize: 16 }} /></label>
+        <label className="small muted">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Close-grip DB press" style={{ ...sel, marginTop: 4, fontSize: '1.0625rem' }} /></label>
         <div className="seg" role="group" aria-label="Type">
           <button aria-pressed={kind === 'compound'} onClick={() => setKind('compound')}>Compound</button>
           <button aria-pressed={kind === 'isolation'} onClick={() => setKind('isolation')}>Isolation</button>
@@ -231,7 +231,7 @@ function CustomExerciseForm({ settings, existing, onCancel, onSaved }: { setting
         <label className="small muted">Movement<select value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)} style={{ ...sel, marginTop: 4 }}>{PATTERNS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         {!load.startsWith('bodyweight') && (
           <label className="small muted">Starting weight ({load === 'powerblock' ? 'lb per hand' : load === 'handle' ? 'kg of plates per handle' : 'kg of plates'})
-            <input type="number" inputMode="decimal" min={0} value={startLoad} onChange={(e) => setStartLoad(Number(e.target.value))} style={{ ...sel, marginTop: 4, width: 120, fontSize: 16 }} />
+            <input type="number" inputMode="decimal" min={0} value={startLoad} onChange={(e) => setStartLoad(Number(e.target.value))} style={{ ...sel, marginTop: 4, width: 120, fontSize: '1.0625rem' }} />
           </label>
         )}
         <label className="toggle small"><span>One side at a time</span><input type="checkbox" checked={perSide} onChange={(e) => setPerSide(e.target.checked)} style={{ width: 22, height: 22, accentColor: 'var(--accent)' }} /></label>

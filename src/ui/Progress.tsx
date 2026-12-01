@@ -111,7 +111,7 @@ export function Progress({ settings }: { settings: Settings }) {
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="between"><h2>Hard sets this week</h2><span className="small muted">target {WEEKLY_SET_TARGET.min}–{WEEKLY_SET_TARGET.max}</span></div>
-        <div style={{ display: 'grid', gridTemplateColumns: '96px minmax(0, 1fr) 36px', gap: '8px 10px', alignItems: 'center', fontSize: 13 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 6.5rem) minmax(0, 1fr) 2.5rem', gap: '8px 10px', alignItems: 'center', fontSize: '0.9375rem' }}>
           {MUSCLES.map(([m, label]) => {
             const total = direct[m] + half[m]
             return (
@@ -141,7 +141,7 @@ export function Progress({ settings }: { settings: Settings }) {
         <>
           <div className="section-label">Best sets</div>
           {prs.map(({ id, best }) => (
-            <div key={id} className="card tight between" style={{ fontSize: 14 }}>
+            <div key={id} className="card tight between" style={{ fontSize: '1rem' }}>
               <span>{exercise(id).name}</span>
               <span style={{ fontWeight: 600 }}>{formatLoad(exercise(id).load, settings, best.load)} × {best.reps}</span>
             </div>
@@ -153,7 +153,7 @@ export function Progress({ settings }: { settings: Settings }) {
         <>
           <div className="section-label">Skipped in the last 4 weeks</div>
           {skips.map(([id, n]) => (
-            <div key={id} className="card tight between" style={{ fontSize: 14 }}>
+            <div key={id} className="card tight between" style={{ fontSize: '1rem' }}>
               <span>{safeExName(id)}</span>
               <span className="muted">{n === 1 ? 'once' : `${n} times`}</span>
             </div>

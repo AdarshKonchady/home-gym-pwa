@@ -48,11 +48,11 @@ function MorningCheck({ check, settings }: { check: { sessionId: number }; setti
   const note = pain == null ? '' : pain <= 3 ? 'Good — care weights keep progressing.' : pain <= 5 ? 'Noted — care weights hold next time.' : 'Noted — care weights go one step lighter. If this keeps up, see a physio.'
   return (
     <div className="card tight" style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg)' }}>
-      <div id="morning-q" style={{ fontSize: 14, fontWeight: 600 }}>How does the elbow feel this morning, after yesterday's care?</div>
+      <div id="morning-q" style={{ fontSize: '1rem', fontWeight: 600 }}>How does the elbow feel this morning, after yesterday's care?</div>
       <div role="group" aria-labelledby="morning-q" style={{ display: 'grid', gridTemplateColumns: 'repeat(11, minmax(0, 1fr))', gap: 3 }}>
         {Array.from({ length: 11 }, (_, v) => (
           <button key={v} aria-pressed={pain === v} disabled={saving} onClick={async () => { setPain(v); setSaving(true); await applyMorningCheck(check.sessionId, v, settings) }}
-            style={{ minHeight: 40, padding: 0, borderRadius: 8, fontWeight: 700, fontSize: 13, border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: v <= 3 ? 'var(--card)' : v <= 5 ? 'rgba(255,159,69,0.10)' : 'rgba(255,107,107,0.12)' }}>{v}</button>
+            style={{ minHeight: 40, padding: 0, borderRadius: 8, fontWeight: 700, fontSize: '0.9375rem', border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: v <= 3 ? 'var(--card)' : v <= 5 ? 'rgba(255,159,69,0.10)' : 'rgba(255,107,107,0.12)' }}>{v}</button>
         ))}
       </div>
       <div className="small muted" role="status">{note || '0–3 keep progressing · 4–5 hold · 6+ one step lighter'}</div>
@@ -92,7 +92,7 @@ function CareCard({ settings, onStart, active }: { settings: Settings; onStart: 
       <button onClick={() => navigate('/care')} aria-label={`Care phase: ${phase.name}. Change phase`} style={{ background: 'none', border: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
         <span style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4, width: '100%' }} aria-hidden="true">
           {CARE_PHASES.map((p) => (
-            <span key={p.id} style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, padding: '6px 0', borderRadius: 8, background: p.id === phase.id ? 'var(--info)' : 'var(--bg)', color: p.id === phase.id ? 'var(--accent-ink)' : 'var(--muted)' }}>{p.name}</span>
+            <span key={p.id} style={{ textAlign: 'center', fontSize: '0.875rem', fontWeight: 600, padding: '6px 0', borderRadius: 8, background: p.id === phase.id ? 'var(--info)' : 'var(--bg)', color: p.id === phase.id ? 'var(--accent-ink)' : 'var(--muted)' }}>{p.name}</span>
           ))}
         </span>
         <span className="small muted">{phase.name}: {phase.what.charAt(0).toLowerCase() + phase.what.slice(1)} <span style={{ color: 'var(--info)' }}>Change ›</span></span>
@@ -101,7 +101,7 @@ function CareCard({ settings, onStart, active }: { settings: Settings; onStart: 
       {info?.check && <MorningCheck check={info.check} settings={settings} />}
       {tonight && (
         <div className="card tight between" style={{ background: 'rgba(142,197,255,0.08)', borderColor: 'rgba(142,197,255,0.35)', gap: 10 }}>
-          <span className="small"><strong style={{ display: 'block', fontSize: 14 }}>Foosball tonight</strong>Do the {warmMin}-minute warm-up before you play.</span>
+          <span className="small"><strong style={{ display: 'block', fontSize: '1rem' }}>Foosball tonight</strong>Do the {warmMin}-minute warm-up before you play.</span>
           <button className="btn" style={{ minHeight: 44, flexShrink: 0 }} disabled={busy} onClick={() => start('care-foosball')}>Warm up</button>
         </div>
       )}
@@ -127,7 +127,7 @@ function BackupNudge() {
   if (days < 7 && !msg) return null
   return (
     <div className="card between" role="status">
-      <div className="small" style={{ fontSize: 13 }}>{msg || (state.last ? `Last backup ${Math.floor(days)} days ago.` : `${state.done} workouts and no backup yet.`)}</div>
+      <div className="small" style={{ fontSize: '0.9375rem' }}>{msg || (state.last ? `Last backup ${Math.floor(days)} days ago.` : `${state.done} workouts and no backup yet.`)}</div>
       {!msg && <button className="btn accent-outline" style={{ minHeight: 40 }} onClick={async () => {
         const r = await saveBackup()
         if (r) setMsg(r === 'shared' ? 'Backup saved.' : 'Backup downloaded.')
@@ -173,7 +173,7 @@ function UndoBar() {
   if (!msg) return null
   return (
     <div className="card tight between small" role="status" style={{ borderColor: 'rgba(255,159,69,0.4)', gap: 8 }}>
-      <span style={{ fontSize: 13 }}>{msg}</span>
+      <span style={{ fontSize: '0.9375rem' }}>{msg}</span>
       <span className="row" style={{ gap: 4, flexShrink: 0 }}>
         <button className="btn ghost" style={{ minHeight: 40, color: 'var(--accent)' }} onClick={undoSwitch}>Undo</button>
         <button className="btn ghost" style={{ minHeight: 40, width: 40, padding: 0 }} aria-label="Dismiss" onClick={clearUndo}>×</button>
@@ -317,16 +317,16 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
       {careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
 
       {doneToday && (
-        <div className="card good small" style={{ fontSize: 13 }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>
+        <div className="card good small" style={{ fontSize: '0.9375rem' }}>Done for today{info.doneDayId ? ` — ${day(info.doneDayId).name} logged` : ''}. Rest up; here's what's next.</div>
       )}
       {ups > 0 && (
         <div className="card row">
           <IconUp />
-          <div className="small" style={{ fontSize: 13, color: '#d5dae0' }}>{ups} {ups === 1 ? 'lift goes' : 'lifts go'} up today — you hit the top of the range last time.</div>
+          <div className="small" style={{ fontSize: '0.9375rem', color: '#d5dae0' }}>{ups} {ups === 1 ? 'lift goes' : 'lifts go'} up today — you hit the top of the range last time.</div>
         </div>
       )}
       {repsFirst.length > 0 && (
-        <div className="card small" style={{ fontSize: 13, color: '#d5dae0' }}>
+        <div className="card small" style={{ fontSize: '0.9375rem', color: '#d5dae0' }}>
           <strong>Reps first, then weight.</strong> {repsFirst.map((s) => exercise(s.exerciseId).name.split(' (')[0]).join(', ')}: the next weight is a big jump, so the rep target climbs (up to 25) before it goes up.
         </div>
       )}
