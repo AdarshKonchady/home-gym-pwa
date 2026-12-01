@@ -154,7 +154,11 @@ export async function startSession(plan: SessionPlan, settings: Settings): Promi
     if ((t.sessions ?? 0) < CALIBRATION_SESSIONS && loaded(s.exerciseId) && !isWarmupOnly(plan.dayId)) calibrating.push(s.exerciseId)
     goals[s.exerciseId] = Array.from({ length: s.sets }, (_, i) => t.repGoal[i] ?? t.repGoal[t.repGoal.length - 1] ?? s.repMin)
   }
-  const a: ActiveSession = { sessionId, plan, steps: buildSteps(plan), idx: 0, startedAt: Date.now(), restEndsAt: null, logs: [], loads, goals, calibrating }
+  const steps = buildSteps(plan)
+  // a workout that opens with the treadmill walk starts its timer right away
+  const first = steps[0]
+  const restEndsAt = first?.kind === 'rest' ? Date.now() + first.sec * 1000 : null
+  const a: ActiveSession = { sessionId, plan, steps, idx: 0, startedAt: Date.now(), restEndsAt, logs: [], loads, goals, calibrating }
   saveActive(a)
   return a
 }
