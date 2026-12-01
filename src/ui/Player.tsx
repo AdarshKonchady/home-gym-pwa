@@ -11,7 +11,7 @@ import { cueKey, cueWord, INTRO_SEC, READY_SEC, setSecOf, spokenCue, tempoAt, te
 import { beep, buzz, fmtClock, useNow, useWakeLock } from '../lib/device'
 import { numberWord, say, spokenLoad, stopSpeaking } from '../lib/voice'
 import { abandonSession, canReorder, doNext, finishSession, type ActiveSession, type Step } from '../session'
-import { IconCheck, IconClose, IconGrid, IconSwap } from './Icons'
+import { IconCheck, IconClose, IconGrid, IconPlay, IconSwap } from './Icons'
 import { goBack, goBackTo, navigate, withQuery } from '../lib/router'
 import { MovesGrid, type MoveItem } from './MovesGrid'
 
@@ -71,7 +71,7 @@ export function Player({ active: a, setActive, settings, view, sheet, focus }: {
     const i = next.idx + 1
     if (i >= next.steps.length) { finish({ ...next, idx: next.steps.length - 1 }, true); return }
     const s = next.steps[i]
-    setActive({ ...next, idx: i, restEndsAt: s.kind === 'rest' ? Date.now() + s.sec * 1000 : null })
+    setActive({ ...next, idx: i, restEndsAt: s.kind === 'rest' ? Date.now() + s.sec * 1000 : null, restPausedMs: null })
   }
   /** Leave the workout and land on the screen it was started from, without workout screens left in "back". */
   const exit = () => {
@@ -228,6 +228,9 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   // once the reps are done (or they stop early) the screen is for logging the set
   const [logging, setLogging] = useState(false)
   const [t0, setT0] = useState(() => performance.now())
+  // while paused the clock stands still; resuming shifts the start so the set carries on from there
+  const [pausedAt, setPausedAt] = useState<number | null>(null)
+  const paused = pausedAt != null
   const load = a.loads[ex.id]
   // when the weights must be changed first, the set waits until they say it's done
   const [change] = useState(() => setupChange(a.steps, a.idx, a.loads, a.logs, settings))
@@ -239,8 +242,8 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const order: TempoOrder = tempoOf(ex.demo) === 'lift' ? 'lift' : 'lower'
   const segs = useMemo(() => tempoSegs(order, fast), [order, fast])
   const workSec = hold ? goal : setSecOf(segs, goal, sides)
-  const now = useFrameClock(!logging && !waiting)
-  const t = (now - t0) / 1000
+  const now = useFrameClock(!logging && !waiting && !paused)
+  const t = ((pausedAt ?? now) - t0) / 1000
   const st = tempoAt(t, segs, order, goal, sides)
   const setSec = Math.min(workSec, Math.max(0, t - READY_SEC))
   const stage: TempoState['stage'] = hold ? (t < INTRO_SEC ? 'intro' : t < READY_SEC ? 'count' : setSec < goal ? 'rep' : 'done') : st.stage
@@ -263,7 +266,7 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   const spoken = useRef('')
   const beeped = useRef('')
   useEffect(() => {
-    if (logging || waiting) return
+    if (logging || waiting || paused) return
     // words lead their beat slightly; beeps land on it
     const tv = t + VOICE_LEAD
     let vKey: string
@@ -304,7 +307,20 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     setLogging(true)
   }, [stage, logging])
 
-  const startNow = () => setT0(performance.now() - READY_SEC * 1000)
+  const startNow = () => { setPausedAt(null); setT0(performance.now() - READY_SEC * 1000) }
+  const pause = () => {
+    stopSpeaking()
+    setPausedAt(performance.now())
+    say('Paused')
+  }
+  const resume = () => {
+    if (pausedAt == null) return
+    setT0(t0 + performance.now() - pausedAt)
+    setPausedAt(null)
+  }
+  const pauseBtn = (style?: React.CSSProperties) => paused
+    ? <button className="btn" style={style} onClick={resume}>Resume</button>
+    : <button className="btn" style={style} onClick={pause}>Pause</button>
   const weightsSet = () => {
     setWaiting(false)
     announce()
@@ -316,11 +332,13 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
     spoken.current = ''
     beeped.current = ''
     setLogging(false)
+    setPausedAt(null)
     setT0(performance.now() - INTRO_SEC * 1000)
   }
   const stopEarly = () => {
     stopSpeaking()
     if (hold && setSec > 0 && setSec < goal) setReps(Math.floor(setSec))
+    setPausedAt(null)
     setLogging(true)
   }
 
@@ -347,9 +365,9 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   }
 
   // what the screen says right now
-  const word = stage === 'intro' ? 'Get ready' : stage === 'count' ? String(count) : stage === 'switch' ? 'Switch sides' : stage === 'done' ? 'Done'
+  const word = paused ? 'Paused' : stage === 'intro' ? 'Get ready' : stage === 'count' ? String(count) : stage === 'switch' ? 'Switch sides' : stage === 'done' ? 'Done'
     : hold ? (press ? 'Hold' : 'Keep going') : cueWord(st, fast)
-  const color = stage === 'rep' ? (hold ? 'var(--rest)' : st.kind ? KIND_COLOR[st.kind] : 'var(--text)') : stage === 'count' || stage === 'done' ? 'var(--accent)' : 'var(--text)'
+  const color = paused ? 'var(--muted)' : stage === 'rep' ? (hold ? 'var(--rest)' : st.kind ? KIND_COLOR[st.kind] : 'var(--text)') : stage === 'count' || stage === 'done' ? 'var(--accent)' : 'var(--text)'
   const seg = st.kind ? segs.find((s) => s.kind === st.kind) : undefined
   const beatLine = stage === 'intro' ? `${hold ? `${goal} s` : `${goal} reps${sides > 1 ? ' each side' : ''}`} · starting in ${count}`
     : stage === 'count' ? 'Get in position'
@@ -416,9 +434,11 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           <div className="small muted">{workoutLeft}</div>
           {caution && <div className="small" style={{ color: 'var(--info)' }}>{caution}</div>}
         </div>
-        {ready
-          ? <ActionBar label="Start now" onClick={startNow} />
-          : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} secondary={<button className="btn" style={{ flex: 1 }} onClick={restart}>Restart set</button>} />}
+        {paused
+          ? <ActionBar label="Resume" icon={<IconPlay />} onClick={resume} secondary={<button className="btn" style={{ flex: 1 }} onClick={restart}>Restart set</button>} />
+          : ready
+            ? <ActionBar label="Start now" onClick={startNow} secondary={pauseBtn({ flex: 1 })} />
+            : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} secondary={<>{pauseBtn({ flex: 1 })}<button className="btn" style={{ flex: 1 }} onClick={restart}>Restart set</button></>} />}
       </>
     )
   }
@@ -464,9 +484,12 @@ function Work({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
           <div className="small muted" style={{ marginTop: 2 }}>{logging ? 'Log the set below' : beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>
           <div className="small muted">{workoutLeft}</div>
         </div>
-        {ready && !logging
-          ? <button className="chip" onClick={startNow} style={{ fontWeight: 600 }}>Start now</button>
-          : <button className="chip" onClick={restart} style={{ fontWeight: 600 }} aria-label="Restart the set timer">Restart</button>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+          {!logging && <button className="chip" onClick={paused ? resume : pause} style={{ fontWeight: 600 }} aria-label={paused ? 'Resume the set timer' : 'Pause the set timer'}>{paused ? 'Resume' : 'Pause'}</button>}
+          {ready && !logging && !paused
+            ? <button className="chip" onClick={startNow} style={{ fontWeight: 600 }}>Start now</button>
+            : <button className="chip" onClick={restart} style={{ fontWeight: 600 }} aria-label="Restart the set timer">Restart</button>}
+        </div>
       </div>
 
       {!hold && <div className="between">
@@ -567,7 +590,8 @@ function Warmup({ a, step, settings, onDone }: { a: ActiveSession; step: WarmSte
 function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step: Extract<Step, { kind: 'rest' }>; settings: Settings; setActive: (a: ActiveSession) => void; onDone: () => void }) {
   const now = useNow(200)
   const endsAt = a.restEndsAt ?? now + step.sec * 1000
-  const left = Math.max(0, (endsAt - now) / 1000)
+  const paused = a.restPausedMs != null
+  const left = paused ? (a.restPausedMs ?? 0) / 1000 : Math.max(0, (endsAt - now) / 1000)
   const total = Math.max(step.sec, left)
   const nw = nextWork(a, a.idx)
   const last = a.logs[a.logs.length - 1]
@@ -587,6 +611,7 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
   }, [])
 
   useEffect(() => {
+    if (paused) return
     const s = Math.ceil(left)
     if (!spoke10.current && left <= 10.5 && left > 9 && step.sec > 20) { spoke10.current = true; say('Ten seconds') }
     if (left > 0 && s <= 3 && s !== beeped.current) {
@@ -600,7 +625,13 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       say('Go')
       onDone()
     }
-  }, [left, settings.sound, onDone])
+  }, [left, paused, settings.sound, onDone])
+  const pauseRest = () => { stopSpeaking(); setActive({ ...a, restPausedMs: Math.max(0, endsAt - Date.now()) }) }
+  const resumeRest = () => setActive({ ...a, restEndsAt: Date.now() + (a.restPausedMs ?? 0), restPausedMs: null })
+  /** Shorter or longer rest, paused or not. */
+  const shift = (ms: number) => paused
+    ? setActive({ ...a, restPausedMs: Math.max(1000, (a.restPausedMs ?? 0) + ms) })
+    : setActive({ ...a, restEndsAt: ms < 0 ? Math.max(Date.now(), endsAt + ms) : endsAt + ms })
 
   const nex = nw ? exercise(nw.slot.exerciseId) : null
   const shortName = nexName.replace(/^(Flat |Seated |One-arm |Chest-supported |Standing |Single-leg )/, '')
@@ -615,7 +646,7 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '14px 0 4px' }}>
         <div className="ring" style={{ width: 224, height: 224, background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
           <div style={{ width: 200, height: 200, background: 'var(--bg)' }}>
-            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 16px' }}>{label}</div>
+            <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
             <div className="big-num" style={{ fontSize: 60, letterSpacing: -1 }}>{fmtClock(left)}</div>
             <div className="muted" style={{ fontSize: 13, textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
@@ -636,9 +667,10 @@ function Rest({ a, step, settings, setActive, onDone }: { a: ActiveSession; step
         </>
       )}
       <ActionBar label={step.reason === 'switch' ? `Start ${shortName} now` : step.reason === 'walk' ? 'Done walking' : 'Skip rest'} onClick={() => { finished.current = true; onDone() }}
-        secondary={step.reason === 'switch' ? undefined : <>
-          <button className="btn" style={{ flex: 1 }} onClick={() => setActive({ ...a, restEndsAt: Math.max(Date.now(), endsAt - 15000) })} aria-label="15 seconds less rest">−15 s</button>
-          <button className="btn" style={{ flex: 1 }} onClick={() => setActive({ ...a, restEndsAt: endsAt + 30000 })} aria-label="30 seconds more rest">+30 s</button>
+        secondary={<>
+          {step.reason !== 'switch' && <button className="btn" style={{ flex: 1 }} onClick={() => shift(-15000)} aria-label="15 seconds less rest">−15 s</button>}
+          <button className="btn" style={{ flex: 1 }} onClick={paused ? resumeRest : pauseRest} aria-label={paused ? 'Resume the rest timer' : 'Pause the rest timer'}>{paused ? 'Resume' : 'Pause'}</button>
+          {step.reason !== 'switch' && <button className="btn" style={{ flex: 1 }} onClick={() => shift(30000)} aria-label="30 seconds more rest">+30 s</button>}
         </>} />
     </>
   )

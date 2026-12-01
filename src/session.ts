@@ -58,6 +58,8 @@ export interface ActiveSession {
   idx: number
   startedAt: number
   restEndsAt: number | null
+  /** Rest left (ms) while the rest timer is paused; null or missing while it runs. */
+  restPausedMs?: number | null
   logs: SetLog[]
   loads: Record<string, number>
   goals: Record<string, number[]>
@@ -258,5 +260,5 @@ export function doNext(a: ActiveSession, block: number): ActiveSession {
   const first = steps.findIndex((s) => s.kind !== 'rest' && s.block === done.length)
   const onRest = a.steps[a.idx]?.kind === 'rest'
   const idx = onRest && first > 0 ? first - 1 : first
-  return { ...a, plan, steps, idx, restEndsAt: onRest && first > 0 ? a.restEndsAt : null }
+  return { ...a, plan, steps, idx, restEndsAt: onRest && first > 0 ? a.restEndsAt : null, restPausedMs: onRest && first > 0 ? a.restPausedMs : null }
 }
