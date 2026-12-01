@@ -54,7 +54,7 @@ const list: Exercise[] = [
     swaps: ['oh-tri-ext', 'close-grip-pushup'] },
   { id: 'lateral-raise', name: 'DB lateral raise', kind: 'isolation', pattern: 'raise', load: 'powerblock',
     primary: ['shoulders'], secondary: [], startLoad: 7.5, demo: 'lateral-raise',
-    cues: ['Slight bend in the elbows', 'Lead with the elbows', 'Stop at shoulder height', 'Lower 3 s'],
+    cues: ['Soft bend in the elbows, held the whole set', 'Lead with the elbows', 'Raise a little forward of your sides', 'Stop at shoulder height', 'Lower 3 s'],
     swaps: [] },
   { id: 'rear-delt-fly', name: 'Rear-delt DB fly', kind: 'isolation', pattern: 'raise', load: 'powerblock',
     primary: ['reardelts'], secondary: ['back'], startLoad: 7.5, demo: 'row-chest-supported', requires: ['bench'],
