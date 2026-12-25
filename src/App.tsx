@@ -11,13 +11,20 @@ import { historyIdx, match, navigate, useLocation } from './lib/router'
 import { setVoiceEnabled } from './lib/voice'
 import { loadActive, saveActive, type ActiveSession } from './session'
 import { DayEditor, type EditorView } from './ui/DayEditor'
-import { IconGear, IconProgram, IconProgress, IconToday } from './ui/Icons'
+import { IconDumbbell, IconFood, IconGear, IconMedical, IconProgram, IconProgress, IconToday } from './ui/Icons'
 import { Player } from './ui/Player'
 import { Program } from './ui/Program'
 import { Progress } from './ui/Progress'
 import { AddGear, AddPlate, GearItem, SetupScreen } from './ui/Setup'
 import { MoveDetail, MoveLibrary } from './ui/Learn'
 import { PlaceEditor } from './ui/Places'
+import { boot, startDemo, syncGym, useHealth } from './health/store'
+import { Food } from './health/ui/Food'
+import { Hub } from './health/ui/Hub'
+import { Login } from './health/ui/Login'
+import { Medical } from './health/ui/Medical'
+import { Reports } from './health/ui/Reports'
+import { Targets } from './health/ui/Targets'
 import { CareScreen, TrainingDays } from './ui/Care'
 import { TimePicker } from './ui/TimePicker'
 import { Today } from './ui/Today'
@@ -28,6 +35,16 @@ const TABS = [
   { path: '/progress', label: 'Progress', icon: <IconProgress /> },
   { path: '/gear', label: 'Gear', icon: <IconGear /> },
 ] as const
+
+/** Main sections once the health dashboard is on; the workout app is one of them. */
+const SECTIONS = [
+  { path: '/hub', label: 'Today', icon: <IconToday /> },
+  { path: '/food', label: 'Food', icon: <IconFood /> },
+  { path: '/', label: 'Workout', icon: <IconDumbbell /> },
+  { path: '/medical', label: 'Medical', icon: <IconMedical /> },
+  { path: '/reports', label: 'Reports', icon: <IconProgress /> },
+] as const
+const isHealthPath = (p: string) => ['/hub', '/food', '/medical', '/reports', '/targets'].includes(p)
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => { navigate(to, { replace: true }) }, [to])
@@ -50,7 +67,12 @@ function ResumeBar({ a }: { a: ActiveSession }) {
 
 /** Screen titles for the browser/tab switcher and screen readers. */
 function titleFor(path: string): string {
-  if (path === '/') return 'Today'
+  if (path === '/hub') return 'Today'
+  if (path === '/food') return 'Food'
+  if (path === '/medical') return 'Medical'
+  if (path === '/reports') return 'Reports'
+  if (path === '/targets') return 'Targets'
+  if (path === '/') return 'Workout'
   if (path === '/today/time') return 'Session length'
   if (path === '/today/moves') return "Today's moves"
   if (path === '/program') return 'Program'
@@ -80,6 +102,22 @@ export default function App() {
   const [active, setActive] = useState<ActiveSession | null>(() => loadActive())
   const { path, query } = useLocation()
   const first = useRef(true)
+  const health = useHealth()
+  const dashboard = health.status === 'ready' || health.status === 'demo'
+  const landed = useRef(false)
+
+  useEffect(() => { void boot() }, [])
+  // with no sign-in set up yet, the dashboard opens with sample data
+  useEffect(() => { if (health.status === 'gym' && isHealthPath(path)) startDemo() }, [health.status, path])
+  // the site opens on the dashboard; after that, "/" is the Workout section
+  useEffect(() => {
+    if (health.status === 'loading' || health.status === 'login') return
+    if (!landed.current && health.status === 'ready' && location.pathname === '/' && !loadActive()) navigate('/hub', { replace: true })
+    landed.current = true
+  }, [health.status])
+  // copy a finished workout to the server
+  const wasActive = useRef(!!active)
+  useEffect(() => { if (wasActive.current && !active) void syncGym(); wasActive.current = !!active }, [active])
 
   useEffect(() => { saveActive(active) }, [active])
   // A workout saved before the micro-weight setting: keep the micro weights that are in the handles now
@@ -103,15 +141,16 @@ export default function App() {
   }, [])
   // titles + move focus to the new screen's heading so screen readers announce it
   useEffect(() => {
-    document.title = `${titleFor(path)} · Home Gym`
+    document.title = `${titleFor(path)} · ${dashboard ? 'Health' : 'Home Gym'}`
     if (first.current) { first.current = false; return }
     requestAnimationFrame(() => {
       const h = document.querySelector<HTMLElement>('main h1')
       if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
     })
-  }, [path])
+  }, [path, dashboard])
 
-  if (!settings || !custom) return <div className="app" aria-busy="true" />
+  if (health.status === 'login') return <div className="app"><Login /></div>
+  if (health.status === 'loading' || !settings || !custom) return <div className="app" aria-busy="true" />
   // user edits are module-level registries read by the domain layer; refresh them before rendering
   registerCustomExercises(custom.exercises)
   setProgramOverrides(custom.program, hasExercise)
@@ -133,7 +172,8 @@ export default function App() {
   const place = match('/gear/place/:id', path)
   if (place) return <div className="app"><PlaceEditor key={place.id} settings={home} id={place.id} /></div>
 
-  if (!s.setupDone) return <div className="app"><SetupScreen settings={home} firstRun /></div>
+  if (path === '/targets') return dashboard ? <div className="app"><Targets key={String(health.loaded)} /></div> : <div className="app" aria-busy="true" />
+  if (!s.setupDone && !isHealthPath(path)) return <div className="app"><SetupScreen settings={home} firstRun /></div>
   if (path === '/setup') return <Redirect to="/" />
 
   // ---- how to do each move (also opened from the middle of a workout)
@@ -166,22 +206,33 @@ export default function App() {
   if (path === '/today/moves') return <div className="app"><Today settings={s} active={active} onStart={startWorkout} view="moves" focus={query.get('focus')} /></div>
 
   // ---- tabs
+  const inHealth = isHealthPath(path)
+  if (inHealth && !dashboard) return <div className="app" aria-busy="true" />
   const tab = TABS.find((t) => t.path === path)
-  if (!tab) return <Redirect to="/" />
+  if (!tab && !inHealth) return <Redirect to="/" />
   let screen: ReactNode
-  if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" sheet={query.get('sheet')} />
+  if (path === '/hub') screen = <Hub settings={s} />
+  else if (path === '/food') screen = <Food />
+  else if (path === '/medical') screen = <Medical />
+  else if (path === '/reports') screen = <Reports />
+  else if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" sheet={query.get('sheet')} />
   else if (path === '/program') screen = <Program settings={s} />
   else if (path === '/progress') screen = <Progress settings={s} />
   else screen = <SetupScreen settings={home} />
 
   return (
     <div className="app">
+      {dashboard && !inHealth && (
+        <div className="sub-tabs"><div className="seg" role="group" aria-label="Workout pages">
+          {TABS.map((t) => <button key={t.path} aria-pressed={path === t.path} onClick={() => path !== t.path && navigate(t.path, { replace: true })}>{t.path === '/' ? 'Workout' : t.label}</button>)}
+        </div></div>
+      )}
       {screen}
       <div className="bottom-chrome">
         {active && <ResumeBar a={active} />}
         <nav className="tabs" aria-label="Main">
-          {TABS.map((t) => (
-            <button key={t.path} aria-current={path === t.path ? 'page' : undefined} onClick={() => path !== t.path && navigate(t.path, { replace: true })}>{t.icon}{t.label}</button>
+          {(dashboard ? SECTIONS : TABS).map((t) => (
+            <button key={t.path} aria-current={path === t.path || (dashboard && t.path === '/' && !inHealth) ? 'page' : undefined} onClick={() => path !== t.path && navigate(t.path, { replace: true })}>{t.icon}{t.label}</button>
           ))}
         </nav>
       </div>

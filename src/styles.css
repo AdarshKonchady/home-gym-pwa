@@ -188,3 +188,35 @@ main h1:focus { outline: none; }
 /* rows and cards that open something */
 .row-btn, .place-chip { width: 100%; text-align: left; color: inherit; font: inherit; }
 .row-btn:active, .place-chip:active { background: var(--card-2); }
+
+/* ---- health dashboard */
+.meter { display: flex; flex-direction: column; gap: 6px; }
+.meter .nums { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.meter .big-num { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.tick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; background: none; border: 0; padding: 0; text-align: left; }
+.tick .box { width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--line-2); display: grid; place-items: center; flex-shrink: 0; }
+.tick[aria-checked='true'] .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.food-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
+.food-row + .food-row { border-top: 1px solid var(--line); }
+.add-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 1.5rem; line-height: 1; flex-shrink: 0; }
+.add-btn:active { background: var(--accent); color: var(--accent-ink); }
+.x-btn { min-width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 1.25rem; flex-shrink: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; color: var(--muted); min-width: 0; }
+.field input { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 10px; font-size: 1.0625rem; color: var(--text); width: 100%; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tiles .big-num { font-size: 1.5rem; margin: 2px 0; }
+.toast { position: sticky; bottom: 76px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card-2); border: 1px solid var(--line-2); border-radius: 12px; padding: 4px 6px 4px 14px; min-height: 48px; }
+.chart { display: block; width: 100%; height: auto; }
+.chart text { font-size: 11px; fill: var(--muted); font-family: inherit; }
+.chart .hit { cursor: pointer; }
+.chart .hit:focus { outline: none; }
+.chart .hit:focus-visible .bar { stroke: var(--text); stroke-width: 2; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 0.875rem; padding: 4px 8px 4px 0; }
+.table td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); }
+.table .r { text-align: right; padding-right: 0; }
+.sub-tabs { padding: max(12px, env(safe-area-inset-top)) 20px 0; }
+.sub-tabs + .screen { padding-top: 12px; }
+summary.card-sum { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
+summary.card-sum::-webkit-details-marker { display: none; }
