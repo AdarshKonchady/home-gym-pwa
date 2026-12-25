@@ -47,8 +47,11 @@ export function Reports() {
         <Tile label="Vitamins" value={w.vitaminsDue ? `${w.vitamins}/${w.vitaminsDue}` : '—'} sub="taken" />
         {w.weight != null && <Tile label="Weight" value={`${w.weight.toFixed(1)} kg`} sub={change == null ? 'average this week' : `${change >= 0 ? '+' : '−'}${Math.abs(change).toFixed(1)} kg from the week before`} />}
       </div>
+      <div className="cols even">
       <DayBars key={`c${end}`} title="Calories" color="var(--cal)" unit="cal" goal={p.kcal} goalLabel={p.kcal.toLocaleString('en-US')} data={w.days.map((d) => ({ date: d.date, value: d.kcal, logged: d.logged }))} />
       <DayBars key={`p${end}`} title="Protein" color="var(--pro)" unit="g" goal={p.proteinMin} goalLabel={`${p.proteinMin}+ g`} data={w.days.map((d) => ({ date: d.date, value: d.protein, logged: d.logged }))} />
+      </div>
+      <div className="cols even"><div className="col">
       <details className="card">
         <summary className="card-sum"><strong>Day by day</strong><span className="muted">⌄</span></summary>
         <table className="table" style={{ marginTop: 6 }}>
@@ -56,8 +59,10 @@ export function Reports() {
           <tbody>{w.days.map((d) => <tr key={d.date}><td>{longDate(d.date)}</td><td className="r">{d.logged ? n0(d.kcal) : '—'}</td><td className="r">{d.logged ? `${n0(d.protein)} g` : '—'}</td><td className="r">{dayOf(docs, d.date).weight ?? '—'}</td></tr>)}</tbody>
         </table>
       </details>
-      <h2 style={{ marginTop: 8 }}>From Claude</h2>
+      </div><div className="col">
+      <h2 className="phone-only" style={{ marginTop: 8 }}>From Claude</h2>
       {reports.length ? reports.map((r, i) => <ClaudeReport key={r.id} r={r} open={i === 0} />) : <Card title="No reports yet"><div className="small muted">Claude’s weekly reports will show up here.</div></Card>}
+      </div></div>
     </main>
   )
 }

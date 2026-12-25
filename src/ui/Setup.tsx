@@ -18,9 +18,9 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100)
 const field = { background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, minHeight: 44, padding: '0 10px', fontSize: '1.0625rem', color: 'var(--text)' } as const
 
 /** Back button + title row for full-screen sub-screens. */
-export function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
+export function SubHeader({ title, onBack, top }: { title: string; onBack: () => void; /** Also in the sidebar, so wide screens don't need a way back. */ top?: boolean }) {
   return (
-    <div className="between">
+    <div className={top ? 'between phone-only' : 'between'}>
       <button className="btn icon" onClick={onBack} aria-label="Back"><IconBack /></button>
       <div style={{ fontWeight: 600 }}>{title}</div>
       <div style={{ width: 44 }} />
@@ -85,7 +85,7 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
   const togglePb = (v: number) => update({ pbHidden: s.pbHidden.includes(v) ? s.pbHidden.filter((x) => x !== v) : [...s.pbHidden, v] })
 
   return (
-    <main className="screen">
+    <main className="screen flow">
       <div>
         {firstRun && <div className="eyebrow">Step 1 of 1</div>}
         <h1 style={{ fontSize: '1.875rem' }}>{firstRun ? 'Your equipment' : 'Gear & settings'}</h1>

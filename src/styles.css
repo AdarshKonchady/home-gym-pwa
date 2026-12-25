@@ -262,3 +262,86 @@ summary.card-sum::-webkit-details-marker { display: none; }
 .hero h2 { font-size: 1.375rem; font-weight: 800; }
 .hero button { min-height: 48px; border: 0; border-radius: 24px; padding: 0 22px; background: #fff; color: #1b44ab; font-weight: 700; flex-shrink: 0; }
 .hero :focus-visible { outline-color: #fff; }
+
+/* ---- layout helpers: one column on phones, side by side on wide screens */
+.cols, .col { display: contents; }
+.side { display: none; }
+.moves-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.theme-seg button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.theme-seg svg { width: 18px; height: 18px; }
+
+@media (max-width: 959.98px) { .wide-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+
+/* ---- wide screens. `.side ~ .app` is any screen with the sidebar beside it. */
+@media (min-width: 960px) {
+  .side { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 240px; padding: 24px 14px 16px; background: var(--card); border-right: 1px solid var(--line); overflow-y: auto; z-index: 15; view-transition-name: side; }
+  .side-name { padding: 0 12px 18px; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.4px; }
+  .side nav, .side-end { display: flex; flex-direction: column; gap: 2px; }
+  .side-end { margin-top: auto; padding-top: 20px; }
+  .side-end .seg { margin-top: 10px; }
+  .side-end .seg button { padding: 0 6px; }
+  .side-label { margin: 18px 12px 6px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+  .side button:not(.seg button) { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--text-2); font-weight: 600; text-align: left; }
+  .side button:not(.seg button):hover { background: var(--card-2); }
+  .side button[aria-current='page']:not(.seg button) { background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }
+
+  .side ~ .app { max-width: none; margin: 0 0 0 240px; }
+  .side ~ .app .tabs, .side ~ .app .sub-tabs, .side ~ .app .phone-only { display: none; }
+  .side ~ .app .screen { width: 100%; max-width: 1160px; margin: 0 auto; padding: 32px 36px 40px; gap: 18px; }
+  .side ~ .app .sub-tabs + .screen { padding-top: 32px; }
+  /* screens with one short task stay narrow: long lines and huge buttons are harder to use */
+  .side ~ .app .screen:not(:has(.cols), .flow, .workout-today, .library, .move, .moves-page) { max-width: 620px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .side ~ .app .card { padding: 18px 20px; }
+  .side ~ .app .card.tight { padding: 12px 14px; }
+  .side ~ .app .card .btn.primary, .side ~ .app .col > .btn.primary { min-height: 48px; }
+  .week { max-width: 560px; }
+  .rings svg { width: 11rem; height: 11rem; }
+  .rings { gap: 28px; }
+  .food-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .food-cols > .col:first-child { position: sticky; top: 24px; }
+  .regulars { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 28px; }
+  .regulars .food-row + .food-row { border-top: 0; }
+  .regulars .food-row { border-bottom: 1px solid var(--line); }
+  .side ~ .app .tiles { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 12px; }
+  .toast { bottom: 20px; width: min(420px, 100%); align-self: center; box-shadow: var(--shadow); }
+
+  /* cards that fill two columns by height */
+  .side ~ .app .flow { display: block; columns: 2; column-gap: 18px; }
+  .flow > * { break-inside: avoid; margin-bottom: 18px !important; }
+  .flow > :first-child, .flow > .between:first-child + * { column-span: all; }
+  .flow > .scroll { break-inside: auto; display: block; }
+  .flow > .scroll > * { break-inside: avoid; margin-bottom: 10px; }
+  .flow > button { width: 100%; }
+
+  /* today's workout: plan and start on the left, the exercises on the right */
+  .side ~ .app .workout-today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: repeat(29, auto) 1fr; gap: 0 24px; align-items: start; }
+  .workout-today > * { grid-column: 1; margin-bottom: 14px; }
+  .workout-today > .scroll { grid-column: 2; grid-row: 1 / span 30; }
+  .workout-today > .btn { width: 100%; }
+  .workout-today > .sheet-backdrop { margin: 0; }
+  .workout-today > .focus-sheet { margin: 0 auto; }
+  /* start sits right under the title */
+  .workout-today > :first-child { order: -2; }
+  .workout-today > .btn.primary { order: -1; min-height: 52px; }
+
+  .library > .scroll { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 12px; align-content: start; }
+  .side ~ .app .moves-grid { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 14px; }
+  .side ~ .app .moves-page > .card { max-width: 620px; }
+  .side ~ .app .move { display: block; columns: 2; column-gap: 24px; }
+  .move > * { break-inside: avoid; margin-bottom: 16px !important; }
+  .move > :first-child, .move > h1 { column-span: all; }
+
+  .focus-sheet { left: 240px; right: 0; bottom: auto; top: 50%; translate: 0 -50%; }
+  .sheet-backdrop { z-index: 20; }
+  .resume-bar { padding: 8px 36px; }
+
+  button:not(:disabled):hover { filter: brightness(0.97); }
+}
+@media (min-width: 1400px) { .side { width: 264px; } .side ~ .app { margin-left: 264px; } .side ~ .app .screen { max-width: 1240px; } }
+/* the sidebar stays put while the page beside it slides */
+::view-transition-group(side), ::view-transition-old(side), ::view-transition-new(side) { animation: none; }
+::view-transition-old(side) { display: none; }

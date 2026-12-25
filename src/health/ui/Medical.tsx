@@ -52,6 +52,7 @@ export function Medical() {
     <main className="screen">
       <h1>Medical</h1>
       <Notices />
+      <div className="cols even"><div className="col">
       <Card title="Coming up">
         {!m.due.length && <div className="small muted">Nothing due.</div>}
         <div>{[...m.due].sort((a, b) => a.by.localeCompare(b.by)).map((x) => <div key={x.id} className="food-row"><span style={{ minWidth: 0 }}>{x.text}<span className="small" style={{ display: 'block', color: daysUntil(x.by) < 0 ? 'var(--rest)' : 'var(--muted)' }}>{daysUntil(x.by) < 0 ? 'Overdue since' : 'By'} {fullDate(x.by)}</span></span><RemoveButton what={x.text} onRemove={() => gone('due', x.id)} /></div>)}</div>
@@ -72,12 +73,14 @@ export function Medical() {
         ))}</div>
         <AddForm button="Add a question" fields={[{ key: 'text', label: 'Question', required: true, wide: true }]} onSave={(v) => save('questions', { id: newId(), ...v })} />
       </Card>
+      </div><div className="col">
       <Card title="Vitamins">
         <div>{m.vitamins.map((v) => <div key={v.id} className="food-row"><span style={{ minWidth: 0 }}><strong>{v.name}</strong><span className="small muted" style={{ display: 'block' }}>{v.dose}{v.months?.length ? ` · ${season(v.months)}` : ''}</span></span><RemoveButton what={v.name} onRemove={() => gone('vitamins', v.id)} /></div>)}</div>
         <AddForm button="Add a vitamin" fields={[{ key: 'name', label: 'Name', required: true, wide: true }, { key: 'dose', label: 'Dose', wide: true, hint: '1 tablet with food' }]} onSave={(v) => save('vitamins', { id: newId(), name: v.name, dose: v.dose ?? '' })} />
       </Card>
       <Notes title="Medications" list="meds" items={m.meds} empty="None listed." button="Add a medication" label="Medication" detail="Dose and how often" />
       <Notes title="Conditions and history" list="conditions" items={m.conditions} empty="None listed." button="Add a note" label="What" detail="Details" />
+      </div></div>
       <div className="small muted">Leave out ID, insurance and record numbers.</div>
     </main>
   )

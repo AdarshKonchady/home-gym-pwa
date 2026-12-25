@@ -102,3 +102,7 @@ Back from a workout leaves it running (a "Workout in progress" bar sits above th
 ## Colours
 
 Every colour is a variable at the top of `src/styles.css`, light value first, dark second. Blue is the main colour, orange is calories and warnings, plum is protein, supersets and care. Don't write colours in components. The app follows the phone's light or dark setting unless one is picked under Targets or Gear (`src/lib/theme.ts`).
+
+## Layout
+
+Phones get tabs at the bottom. From 960px wide there is a sidebar (`src/ui/SideNav.tsx`) and pages use columns: wrap parts in `.cols` / `.col`, which do nothing on phones. A new main page needs a row in both.

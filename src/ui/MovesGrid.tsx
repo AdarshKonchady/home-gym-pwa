@@ -51,7 +51,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
   const fx = f ? exercise(f.slot.exerciseId) : null
 
   return (
-    <main className="screen" style={{ gap: 10 }}>
+    <main className="screen moves-page" style={{ gap: 10 }}>
       <div className="between">
         <div style={{ minWidth: 0 }}>
           <h1 style={{ fontSize: '1.625rem' }}>{title}</h1>
@@ -74,7 +74,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+      <div className="moves-grid">
         {items.map((it, i) => {
           const ex = exercise(it.slot.exerciseId)
           const [label, cls] = STATUS[it.status ?? 'todo']
