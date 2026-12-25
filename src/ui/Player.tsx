@@ -108,7 +108,7 @@ export function Player({ active: a, setActive, settings, view, sheet, focus }: {
             <h2>End workout?</h2>
             <div className="small muted">{a.logs.length} sets logged so far. Tip: the back button keeps the workout running in the background.</div>
             <button className="btn primary" onClick={() => finish(a, true)} disabled={a.logs.length === 0}>Finish and save</button>
-            <button className="btn danger" onClick={async () => { await abandonSession(a); exit() }}>Discard workout</button>
+            <button className="btn danger" onClick={() => { void abandonSession(a); exit() }}>Discard workout</button>
             <button className="btn ghost" onClick={() => goBack('/workout')}>Keep going</button>
           </div>
         </>

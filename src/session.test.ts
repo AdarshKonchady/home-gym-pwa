@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from './domain/defaults'
 import { day } from './domain/program'
 import { fitSession } from './domain/timefit'
-import { allDone, buildSteps, startSession, canReorder, doNext, remainingBlocks, setsLeft, skipExercise, type ActiveSession, type Step } from './session'
+import { db } from './db'
+import { abandonSession, allDone, buildSteps, startSession, canReorder, doNext, remainingBlocks, setsLeft, skipExercise, type ActiveSession, type Step } from './session'
 
 function session(minutes = 60): ActiveSession {
   const plan = fitSession(day('upper-a'), minutes)
@@ -110,5 +111,20 @@ describe('starting a workout', () => {
     const a = await startSession(plan, DEFAULT_SETTINGS)
     expect(a.steps[0]).toMatchObject({ kind: 'rest', reason: 'walk' })
     expect(a.restEndsAt).toBeGreaterThanOrEqual(before + 60_000)
+  })
+})
+
+describe('discarding a workout', () => {
+  const a = (sessionId: number, startedAt: number) => ({ sessionId, startedAt }) as unknown as Parameters<typeof abandonSession>[0]
+  const plan = {} as never
+  it('removes the unfinished workout', async () => {
+    const id = (await db.sessions.add({ dayId: 'lower-a', startedAt: 1000, plan })) as number
+    await abandonSession(a(id, 1001))
+    expect(await db.sessions.get(id)).toBeUndefined()
+  })
+  it('never removes a finished workout that now has its number', async () => {
+    const id = (await db.sessions.add({ dayId: 'lower-a', startedAt: 500, endedAt: 900, plan })) as number
+    await abandonSession(a(id, 1001))
+    expect(await db.sessions.get(id)).toBeDefined()
   })
 })
