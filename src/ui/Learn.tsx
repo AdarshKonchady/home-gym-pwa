@@ -103,7 +103,7 @@ export function MoveDetail({ settings, id }: { settings: Settings; id: string })
       {guide && <div className="card"><h2>Avoid</h2><div style={{ marginTop: 4 }}>{guide.avoid}</div></div>}
       {guide?.easier && <div className="card good"><h2>Too hard?</h2><div style={{ marginTop: 4 }}>{guide.easier}</div></div>}
       {miss.length > 0 && (
-        <div className="card" style={{ borderColor: 'rgba(255,159,69,0.4)' }}>
+        <div className="card" style={{ borderColor: 'color-mix(in srgb, var(--rest) 40%, transparent)' }}>
           <h2>Not at {placeName(settings)}</h2>
           <div className="small muted" style={{ marginTop: 4 }}>It needs: {miss.map((g) => gearName(g, settings)).join(', ')}.</div>
         </div>

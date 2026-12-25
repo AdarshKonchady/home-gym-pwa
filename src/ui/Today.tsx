@@ -54,7 +54,7 @@ function MorningCheck({ check, settings }: { check: { sessionId: number }; setti
       <div role="group" aria-labelledby="morning-q" style={{ display: 'grid', gridTemplateColumns: 'repeat(11, minmax(0, 1fr))', gap: 3 }}>
         {Array.from({ length: 11 }, (_, v) => (
           <button key={v} aria-pressed={pain === v} disabled={saving} onClick={async () => { setPain(v); setSaving(true); await applyMorningCheck(check.sessionId, v, settings) }}
-            style={{ minHeight: 40, padding: 0, borderRadius: 8, fontWeight: 700, fontSize: '0.9375rem', border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: v <= 3 ? 'var(--card)' : v <= 5 ? 'rgba(255,159,69,0.10)' : 'rgba(255,107,107,0.12)' }}>{v}</button>
+            style={{ minHeight: 40, padding: 0, borderRadius: 8, fontWeight: 700, fontSize: '0.9375rem', border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: v <= 3 ? 'var(--card)' : v <= 5 ? 'color-mix(in srgb, var(--rest) 10%, transparent)' : 'color-mix(in srgb, var(--danger) 12%, transparent)' }}>{v}</button>
         ))}
       </div>
       <div className="small muted" role="status">{note || '0–3 keep progressing · 4–5 hold · 6+ one step lighter'}</div>
@@ -86,7 +86,7 @@ function CareCard({ settings, onStart, active }: { settings: Settings; onStart: 
   const tonight = settings.foosballDays.includes(new Date().getDay())
   const moves = day('care-triceps').slots.map((x) => exercise(x.exerciseId).name.split(' (')[0].toLowerCase())
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'rgba(142,197,255,0.45)' }}>
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'color-mix(in srgb, var(--info) 45%, transparent)' }}>
       <div className="between">
         <h2>Triceps care</h2>
         <span className="small muted">{info?.week ?? 0}/{phase.perWeek} this week</span>
@@ -99,10 +99,10 @@ function CareCard({ settings, onStart, active }: { settings: Settings; onStart: 
         </span>
         <span className="small muted">{phase.name}: {phase.what.charAt(0).toLowerCase() + phase.what.slice(1)} <span style={{ color: 'var(--info)' }}>Change ›</span></span>
       </button>
-      {tip && <button className="card tight small" onClick={() => navigate('/care')} style={{ textAlign: 'left', borderColor: 'rgba(200,242,90,0.45)', color: 'var(--accent)' }}>{tip.why} Move to {CARE_PHASES.find((p) => p.id === tip.to)!.name} ›</button>}
+      {tip && <button className="card tight small" onClick={() => navigate('/care')} style={{ textAlign: 'left', borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)', color: 'var(--accent)' }}>{tip.why} Move to {CARE_PHASES.find((p) => p.id === tip.to)!.name} ›</button>}
       {info?.check && <MorningCheck check={info.check} settings={settings} />}
       {tonight && (
-        <div className="card tight between" style={{ background: 'rgba(142,197,255,0.08)', borderColor: 'rgba(142,197,255,0.35)', gap: 10 }}>
+        <div className="card tight between" style={{ background: 'color-mix(in srgb, var(--info) 8%, transparent)', borderColor: 'color-mix(in srgb, var(--info) 35%, transparent)', gap: 10 }}>
           <span className="small"><strong style={{ display: 'block', fontSize: '1rem' }}>Foosball tonight</strong>Do the {warmMin}-minute warm-up before you play.</span>
           <button className="btn" style={{ minHeight: 44, flexShrink: 0 }} disabled={busy} onClick={() => start('care-foosball')}>Warm up</button>
         </div>
@@ -187,7 +187,7 @@ function UndoBar() {
   const msg = pendingUndo()
   if (!msg) return null
   return (
-    <div className="card tight between small" role="status" style={{ borderColor: 'rgba(255,159,69,0.4)', gap: 8 }}>
+    <div className="card tight between small" role="status" style={{ borderColor: 'color-mix(in srgb, var(--rest) 40%, transparent)', gap: 8 }}>
       <span style={{ fontSize: '0.9375rem' }}>{msg}</span>
       <span className="row" style={{ gap: 4, flexShrink: 0 }}>
         <button className="btn ghost" style={{ minHeight: 40, color: 'var(--accent)' }} onClick={undoSwitch}>Undo</button>
@@ -339,11 +339,11 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
       {ups > 0 && (
         <div className="card row">
           <IconUp />
-          <div className="small" style={{ fontSize: '0.9375rem', color: '#d5dae0' }}>{ups} {ups === 1 ? 'lift goes' : 'lifts go'} up today — you hit the top of the range last time.</div>
+          <div className="small" style={{ fontSize: '0.9375rem', color: 'var(--text-2)' }}>{ups} {ups === 1 ? 'lift goes' : 'lifts go'} up today — you hit the top of the range last time.</div>
         </div>
       )}
       {repsFirst.length > 0 && (
-        <div className="card small" style={{ fontSize: '0.9375rem', color: '#d5dae0' }}>
+        <div className="card small" style={{ fontSize: '0.9375rem', color: 'var(--text-2)' }}>
           <strong>Reps first, then weight.</strong> {repsFirst.map((s) => exercise(s.exerciseId).name.split(' (')[0]).join(', ')}: the next weight is a big jump, so the rep target climbs (up to 25) before it goes up.
         </div>
       )}

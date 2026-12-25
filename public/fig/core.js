@@ -76,7 +76,7 @@ export function makeBody(data) {
       E[o] = a; E[o + 1] = b; deg[a]++; deg[b]++
     }
   }
-  const BASE = new THREE.Color('#bcc3cb'), TRUNK = new THREE.Color('#2f6fd0'), ACC = new THREE.Color('#a6e22e'), REST = new THREE.Color('#8f98a3')
+  const BASE = new THREE.Color('#bcc3cb'), TRUNK = new THREE.Color('#2f6fd0'), ACC = new THREE.Color('#ff4fa3'), REST = new THREE.Color('#8f98a3')
   const cache = new Map()
   /** Vertex colours (linear RGB) for a shade map like { chest: 'work', shoulders: 'help', back: 'rest' }. */
   function colours(shade, effort) {

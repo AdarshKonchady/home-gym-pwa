@@ -5,7 +5,7 @@ import { Card } from './parts'
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const device = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android phone' : /Mac/.test(u) ? 'Mac' : 'Computer' }
 const freeName = (keys: PasskeyRow[]) => { const d = device(); let n = d; for (let i = 2; keys.some((k) => k.name === n); i++) n = `${d} ${i}`; return n }
-const red = { color: '#ffb4a8' }
+const red = { color: 'var(--danger)' }
 
 /** Passkeys: the list, adding and removing them, and signing out everywhere else. */
 export function Passkeys() {

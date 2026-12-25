@@ -65,7 +65,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
           <Demo demo={fx.demo} ex={fx} at={u} detail cueRow={false} label={`Animated demo: ${fx.name}`} />
           <div style={{ padding: '10px 14px 12px' }}>
             <div className="between"><h2>{fx.name}</h2><button className="btn ghost small" style={{ minHeight: 36 }} onClick={() => setFocus(null)}>Back to grid</button></div>
-            <div className="small row" style={{ marginTop: 6, color: '#d5dae0', gap: 8 }}><span className="demo-ring" aria-hidden="true" />{watchOf(fx).cue}</div>
+            <div className="small row" style={{ marginTop: 6, color: 'var(--text-2)', gap: 8 }}><span className="demo-ring" aria-hidden="true" />{watchOf(fx).cue}</div>
             <ul className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>
               {fx.cues.map((c) => <li key={c}>{c}</li>)}
             </ul>
@@ -80,7 +80,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
           const [label, cls] = STATUS[it.status ?? 'todo']
           const phase = (u + i * 0.17) % 1
           return (
-            <div key={`${ex.id}-${i}`} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: it.status === 'done' || it.status === 'skipped' ? 0.55 : 1, outline: focus === i ? '2px solid var(--accent)' : it.status === 'now' ? '2px solid rgba(200,242,90,0.6)' : undefined }}>
+            <div key={`${ex.id}-${i}`} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: it.status === 'done' || it.status === 'skipped' ? 0.55 : 1, outline: focus === i ? '2px solid var(--accent)' : it.status === 'now' ? '2px solid color-mix(in srgb, var(--accent) 60%, transparent)' : undefined }}>
               <button onClick={() => (focus === i ? setFocus(null) : focus != null ? onFocus(i) : setFocus(i))} aria-label={`Show ${ex.name} larger`} style={{ padding: 0, border: 0, background: 'var(--demo-bg)', position: 'relative' }}>
                 <Demo demo={ex.demo} ex={ex} at={phase} crop box="100 20 280 280" label="" />
                 {label && <span className={cls} style={{ position: 'absolute', left: 6, top: 6 }}>{label}</span>}

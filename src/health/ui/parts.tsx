@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { localDate } from '../model'
 import { useHealth } from '../store'
 import { navigate } from '../../lib/router'
@@ -16,29 +16,29 @@ export function Notices() {
   const h = useHealth()
   return (
     <>
-      {h.status === 'demo' && <div className="card tight small" style={{ borderColor: 'rgba(142,197,255,0.45)' }}><strong>Sample data.</strong> Try anything; nothing here is saved.</div>}
-      {h.problem && <div className="card tight small" role="status" style={{ borderColor: 'rgba(255,159,69,0.45)' }}>{h.problem}</div>}
+      {h.status === 'demo' && <div className="card tight small" style={{ borderColor: 'color-mix(in srgb, var(--info) 45%, transparent)' }}><strong>Sample data.</strong> Try anything; nothing here is saved.</div>}
+      {h.problem && <div className="card tight small" role="status" style={{ borderColor: 'color-mix(in srgb, var(--rest) 45%, transparent)' }}>{h.problem}</div>}
     </>
   )
 }
 
 /** Progress toward a target, with the number in words. */
-export function Meter({ label, value, goal, goalText, unit }: { label: string; value: number; goal: number; goalText: string; unit: string }) {
+export function Meter({ label, value, goal, goalText, unit, color }: { label: string; value: number; goal: number; goalText: string; unit: string; color: string }) {
   const left = goal - value
   return (
     <div className="meter">
       <div className="nums">
-        <span><span className="big-num">{n0(value)}</span> <span className="muted small">{unit}</span></span>
+        <span><span className="small" style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, marginBottom: 4 }}><span className="dot" style={{ background: color }} />{label}</span><span className="big-num">{n0(value)}</span> <span className="muted small">{unit}</span></span>
         <span className="small muted">{left > 0 ? `${n0(left)} to go` : 'Target reached'}</span>
       </div>
-      <div className="bar-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal, Math.round(value))}><div className="bar-fill" style={{ width: `${goal > 0 ? Math.min(100, (value / goal) * 100) : 0}%` }} /></div>
-      <div className="small muted">{label} · target {goalText}</div>
+      <div className="bar-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal, Math.round(value))}><div className="bar-fill" style={{ width: `${goal > 0 ? Math.min(100, (value / goal) * 100) : 0}%`, background: color }} /></div>
+      <div className="small muted">Target {goalText}</div>
     </div>
   )
 }
 
 /** Daily values against a target. Tap a bar for its number; the same numbers are in the table below the charts. */
-export function DayBars({ title, unit, data, goal, goalLabel }: { title: string; unit: string; data: { date: string; value: number; logged: boolean }[]; goal: number; goalLabel: string }) {
+export function DayBars({ title, unit, data, goal, goalLabel, color }: { title: string; unit: string; data: { date: string; value: number; logged: boolean }[]; goal: number; goalLabel: string; color: string }) {
   const [pick, setPick] = useState<number | null>(null)
   const W = 320, H = 150, top = 18, base = 126, left = 4, right = 4
   const max = Math.max(goal * 1.15, ...data.map((d) => d.value)) || 1
@@ -59,7 +59,7 @@ export function DayBars({ title, unit, data, goal, goalLabel }: { title: string;
               onClick={() => setPick(pick === i ? null : i)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPick(i) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPick(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPick(pick === i ? null : i) } }}>
               <rect x={left + i * step} y={0} width={step} height={H} fill="transparent" />
-              {d.logged && h > 0 && <path className="bar" d={`M${x},${base}V${y(d.value) + r}q0,${-r} ${r},${-r}H${x + bw - r}q${r},0 ${r},${r}V${base}Z`} fill="var(--accent)" opacity={pick == null || pick === i ? 1 : 0.45} />}
+              {d.logged && h > 0 && <path className="bar" d={`M${x},${base}V${y(d.value) + r}q0,${-r} ${r},${-r}H${x + bw - r}q${r},0 ${r},${r}V${base}Z`} fill={color} opacity={pick == null || pick === i ? 1 : 0.45} />}
               <text x={left + i * step + step / 2} y={base + 16} textAnchor="middle">{shortDay(d.date)}</text>
             </g>
           )
@@ -68,6 +68,14 @@ export function DayBars({ title, unit, data, goal, goalLabel }: { title: string;
     </div>
   )
 }
+
+/** A short message with Undo that goes away by itself. */
+export function useToast(): [ReactNode, (text: string, undo: () => void) => void] {
+  const [toast, setToast] = useState<{ text: string; undo: () => void } | null>(null)
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t) }, [toast])
+  return [toast && <div className="toast" role="status"><span>{toast.text}</span><button className="btn ghost" style={{ border: 0, color: 'var(--accent)', minHeight: 40 }} onClick={() => { toast.undo(); setToast(null) }}>Undo</button></div>, (text, undo) => setToast({ text, undo })]
+}
+export const clock = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` }
 
 export function Card({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}><div className="between"><h2>{title}</h2>{right}</div>{children}</section>
@@ -104,6 +112,6 @@ export function AddForm({ button, fields, save, onSave, start = {} }: { button: 
 export function RemoveButton({ what, onRemove }: { what: string; onRemove: () => void }) {
   const [ask, setAsk] = useState(false)
   return ask
-    ? <button className="x-btn" style={{ color: '#ffb4a8', fontSize: '0.9375rem' }} onClick={onRemove} onBlur={() => setAsk(false)}>Remove?</button>
+    ? <button className="x-btn" style={{ color: 'var(--danger)', fontSize: '0.9375rem' }} onClick={onRemove} onBlur={() => setAsk(false)}>Remove?</button>
     : <button className="x-btn" aria-label={`Remove ${what}`} onClick={() => setAsk(true)}>×</button>
 }

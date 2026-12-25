@@ -137,6 +137,12 @@ export function applyOp(d: Docs, op: Op): Docs {
 
 // ---- reading
 export const dayOf = (d: Docs, dt: string): Day => d.months[monthOf(dt)]?.[dt] ?? emptyDay()
+/** The regular foods eaten most in the last two weeks, topped up from the list. */
+export function topFoods(d: Docs, date: string, n = 4): Food[] {
+  const count = new Map<string, number>()
+  for (let i = 0; i < 14; i++) for (const m of dayOf(d, addDays(date, -i)).meals) count.set(m.name, (count.get(m.name) ?? 0) + 1)
+  return d.foods.map((f, i) => ({ f, i, c: count.get(f.name) ?? 0 })).sort((a, b) => b.c - a.c || a.i - b.i).slice(0, n).map((x) => x.f)
+}
 export const totals = (day: Day) => day.meals.reduce((t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein }), { kcal: 0, protein: 0 })
 /** Local calendar date, never UTC. */
 export const localDate = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`

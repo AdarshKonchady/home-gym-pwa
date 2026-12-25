@@ -51,7 +51,7 @@ export function Program({ settings }: { settings: Settings }) {
             const id = week[d]
             const foos = settings.foosballDays.includes(d)
             return (
-              <span key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', borderRadius: 8, background: id ? 'rgba(200,242,90,0.12)' : 'var(--bg)', outline: swapped.includes(d) ? '1px dashed var(--rest)' : undefined }}>
+              <span key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', borderRadius: 8, background: id ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'var(--bg)', outline: swapped.includes(d) ? '1px dashed var(--rest)' : undefined }}>
                 <span className="small muted">{label}</span>
                 <span style={{ fontSize: '0.875rem', fontWeight: 700, color: id ? 'var(--accent)' : foos ? 'var(--info)' : 'var(--faint)' }}>{id ? SHORT[id] : foos ? 'Foos' : careDays.includes(d) ? 'care' : '—'}</span>
               </span>
@@ -61,7 +61,7 @@ export function Program({ settings }: { settings: Settings }) {
       </button>
 
       {swapped.length > 0 && (
-        <div className="card tight between small" style={{ borderColor: 'rgba(255,159,69,0.4)' }}>
+        <div className="card tight between small" style={{ borderColor: 'color-mix(in srgb, var(--rest) 40%, transparent)' }}>
           <span className="muted">You swapped days this week. Next week goes back to the plan.</span>
           <button className="btn ghost small" style={{ minHeight: 40, flexShrink: 0 }} onClick={resetWeek}>Undo swaps</button>
         </div>
@@ -71,7 +71,7 @@ export function Program({ settings }: { settings: Settings }) {
           <div className="between"><h2>Training week {ctx.cycle.week}</h2><span className="small muted">6-week blocks</span></div>
           <div className="small" style={{ color: ctx.cycle.deload ? 'var(--info)' : 'var(--muted)' }}>{cycleLabel(ctx.cycle)}</div>
           <div className="row" style={{ gap: 4 }} aria-hidden="true">
-            {[1, 2, 3, 4, 5, 6].map((w) => <div key={w} style={{ flex: 1, height: 6, borderRadius: 3, background: w === 6 ? 'rgba(142,197,255,0.35)' : w <= ctx.cycle.weekInBlock ? 'var(--accent)' : 'var(--line)', outline: w === ctx.cycle.weekInBlock ? '2px solid var(--text)' : undefined }} />)}
+            {[1, 2, 3, 4, 5, 6].map((w) => <div key={w} style={{ flex: 1, height: 6, borderRadius: 3, background: w === 6 ? 'color-mix(in srgb, var(--info) 35%, transparent)' : w <= ctx.cycle.weekInBlock ? 'var(--accent)' : 'var(--line)', outline: w === ctx.cycle.weekInBlock ? '2px solid var(--text)' : undefined }} />)}
           </div>
           {ctx.cycle.weekInBlock !== 6 && (
             <label className="toggle small">

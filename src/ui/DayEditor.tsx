@@ -136,7 +136,7 @@ export function DayEditor({ dayId, view, overrides, customExercises, settings }:
         <div style={{ width: 44 }} />
       </div>
       {dirty && (
-        <div className="card between small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)' }}>
+        <div className="card between small" role="status" style={{ borderColor: 'color-mix(in srgb, var(--rest) 50%, transparent)' }}>
           <span style={{ color: 'var(--rest)' }}>Unsaved changes</span>
           <button className="btn ghost" style={{ minHeight: 36 }} onClick={discard}>Discard</button>
         </div>

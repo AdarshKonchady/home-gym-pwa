@@ -530,7 +530,7 @@ function forearmRotation(u: number): ReactNode[] {
   }
   out.push(...frontHead(cx, shY))
   const label = phi > 25 ? 'palms down' : phi < -25 ? 'palms up' : ''
-  if (label) out.push(<text key="lbl" x={cx} y={302} textAnchor="middle" fontSize={16} fontWeight={600} fill={C.accent} fontFamily="Inter, system-ui, sans-serif">{label}</text>)
+  if (label) out.push(<text key="lbl" x={cx} y={302} textAnchor="middle" fontSize={16} fontWeight={600} fill={C.accent} fontFamily="Figtree, system-ui, sans-serif">{label}</text>)
   return out
 }
 

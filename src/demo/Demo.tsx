@@ -90,7 +90,7 @@ export function Demo({ demo, ex, still, at, label, crop, detail, box: viewBox, c
       g.lineWidth = Math.max(2, r * 0.17)
       g.strokeStyle = 'rgba(16,21,28,0.5)'; g.lineWidth *= 1.8
       g.beginPath(); g.arc(at2.x * c.width, at2.y * c.height, r, 0, 2 * Math.PI); g.stroke()
-      g.strokeStyle = '#8ec5ff'; g.lineWidth /= 1.8
+      g.strokeStyle = '#ffc933'; g.lineWidth /= 1.8
       g.beginPath(); g.arc(at2.x * c.width, at2.y * c.height, r, 0, 2 * Math.PI); g.stroke()
     }
     setShown(true)
@@ -126,7 +126,7 @@ export function Demo({ demo, ex, still, at, label, crop, detail, box: viewBox, c
     <>
       <div className="fig3">
         <svg viewBox={box} role="img" aria-label={label}>
-          <rect x="0" y="0" width="480" height="320" fill="#1b222c" />
+          <rect x="0" y="0" width="480" height="320" fill="#34456a" />
           {!show3d && (ex ? drawDemo({ ...ex, demo }, u, detail) : demoFrame(demo, u))}
         </svg>
         {use3d && <canvas ref={canvas} aria-hidden="true" style={{ visibility: show3d ? 'visible' : 'hidden' }} />}
@@ -136,9 +136,9 @@ export function Demo({ demo, ex, still, at, label, crop, detail, box: viewBox, c
         <div className="demo-cue">
           <span className="demo-ring" aria-hidden="true" />
           <span style={{ flex: 1, minWidth: 0 }}>{cue}</span>
-          <span className="muscle-key" aria-label="Bright green: working muscle. Faint green: helping.">
-            <span><i style={{ background: 'var(--accent)' }} />working</span>
-            <span><i style={{ background: 'rgba(200,242,90,0.4)' }} />helping</span>
+          <span className="muscle-key" aria-label="Bright pink: working muscle. Faint pink: helping.">
+            <span><i style={{ background: 'var(--muscle)' }} />working</span>
+            <span><i style={{ background: 'color-mix(in srgb, var(--muscle) 45%, transparent)' }} />helping</span>
           </span>
         </div>
       )}

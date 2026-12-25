@@ -4,11 +4,11 @@ import { lerp2, type Pt } from './geometry'
 import type { Shade } from './anatomy'
 
 export const C = {
-  bg: '#1b222c', floor: '#343d4a', shadow: '#12171e',
+  bg: '#34456a', floor: '#4b5f8b', shadow: '#1f2a45',
   skin: '#e8b084', skinFar: '#b07c58', skinLine: '#784a2e', hair: '#2c1e16',
   shirt: '#4084ff', shirtLine: '#183882', shorts: '#58606e', shortsFar: '#3c424e', shortsLine: '#1e222a',
   shoe: '#f0f3f6', shoeFar: '#aab0b8', sole: '#1e2228',
-  eq: '#3c4452', eqHi: '#b0bac6', steel: '#8c96a4', accent: '#c8f25a', plate: '#2a303a',
+  eq: '#3c4452', eqHi: '#b0bac6', steel: '#8c96a4', accent: '#ff6fb5', plate: '#2a303a',
 }
 
 let k = 0
@@ -115,7 +115,7 @@ function fist(w: Pt, from: Pt, far: boolean, grip: Grip | null): ReactNode[] {
 export function ring(p: Pt): ReactNode[] {
   return [
     <circle key={key()} cx={p[0]} cy={p[1]} r={13} fill="none" stroke={C.shadow} strokeWidth={4} opacity={0.5} />,
-    <circle key={key()} cx={p[0]} cy={p[1]} r={13} fill="none" stroke="#8ec5ff" strokeWidth={2.2} />,
+    <circle key={key()} cx={p[0]} cy={p[1]} r={13} fill="none" stroke="#ffc933" strokeWidth={2.2} />,
   ]
 }
 
@@ -267,9 +267,9 @@ export function shadow(cx: number, y: number, w: number): ReactNode {
 export function gripInset(grip: Grip, label: string): ReactNode[] {
   const x = 10, y = 250, cx = 34, cy = 281
   const out: ReactNode[] = [
-    <rect key={key()} x={x} y={y} width={118} height={60} rx={10} fill={C.shadow} opacity={0.85} stroke={C.floor} />,
-    <text key={key()} x={64} y={272} fontSize={11} fill="#9ba3ae" fontFamily="Inter, system-ui, sans-serif">Grip</text>,
-    <text key={key()} x={64} y={290} fontSize={14} fontWeight={600} fill="#f2f4f7" fontFamily="Inter, system-ui, sans-serif">{label}</text>,
+    <rect key={key()} x={x} y={y} width={140} height={60} rx={10} fill={C.shadow} opacity={0.85} stroke={C.floor} />,
+    <text key={key()} x={64} y={272} fontSize={11} fill="#c3cde0" fontFamily="Figtree, system-ui, sans-serif">Grip</text>,
+    <text key={key()} x={64} y={290} fontSize={14} fontWeight={600} fill="#f2f4f7" fontFamily="Figtree, system-ui, sans-serif">{label}</text>,
   ]
   const skin = (el: ReactNode) => out.push(el)
   if (grip === 'neutral') {

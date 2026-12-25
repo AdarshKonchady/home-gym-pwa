@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { goBack } from '../../lib/router'
 import { SubHeader } from '../../ui/Setup'
+import { AppearanceCard } from '../../ui/Appearance'
 import { change, signOut, useHealth } from '../store'
 import { Passkeys } from './Passkeys'
 import { Card, Notices } from './parts'
@@ -24,15 +25,16 @@ export function Targets() {
       <label className="card field">Goals, one per line
         <textarea rows={4} value={v.goals} onChange={(e) => setV({ ...v, goals: e.target.value })} style={{ background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, padding: 10, fontSize: '1.0625rem', color: 'var(--text)', width: '100%', resize: 'vertical' }} />
       </label>
-      {wrong && <div role="alert" style={{ color: '#ffb4a8' }}>{wrong}</div>}
+      {wrong && <div role="alert" style={{ color: 'var(--danger)' }}>{wrong}</div>}
       <button className="btn primary" disabled={!!wrong} onClick={() => { change({ type: 'profile.save', profile: { ...p, kcal, proteinMin: lo, proteinMax: hi, weightGoal: w, goals } }); goBack('/hub') }}>Save</button>
+      <AppearanceCard />
       {status === 'ready' && <Passkeys />}
       {status === 'ready' && (
         <Card title="This device">
           <div className="small muted">Signing out removes your food and medical data from this device. Workouts stay on it. You stay signed in for 30 days.</div>
           {pending > 0 && <div className="small muted">{pending} {pending === 1 ? 'change is' : 'changes are'} still being saved.</div>}
           <button className="btn danger" onClick={async () => setMsg(await signOut())}>Sign out</button>
-          {msg && <div role="alert" className="small" style={{ color: '#ffb4a8' }}>{msg}</div>}
+          {msg && <div role="alert" className="small" style={{ color: 'var(--danger)' }}>{msg}</div>}
         </Card>
       )}
     </main>
