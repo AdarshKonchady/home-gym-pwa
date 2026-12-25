@@ -257,9 +257,14 @@ export function carePhaseSuggestion(phase: Settings['carePhase'], since: number 
   return null
 }
 
-export async function abandonSession(a: ActiveSession) {
-  await db.sessions.delete(a.sessionId)
+/**
+ * Throw a workout away. It is gone at once; tidying up the unfinished row can fail or wait without
+ * holding the screen. Ids are renumbered when workouts sync, so only an unfinished row is ever removed.
+ */
+export function abandonSession(a: ActiveSession): Promise<void> {
   saveActive(null)
+  return db.sessions.where('id').equals(a.sessionId).filter((x) => !x.endedAt && x.startedAt <= a.startedAt).delete()
+    .then(() => undefined, (e) => { console.warn('discard: the unfinished row stayed', e) })
 }
 
 export function exerciseName(id: string) {
