@@ -1,5 +1,6 @@
 /** Health data in the app: sign-in state, a copy on this device for offline use, and saving changes. */
 import { useSyncExternalStore } from 'react'
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { db, exportAll, importAll } from '../db'
 import { loadActive } from '../session'
 import { demoDocs } from './demo'
@@ -10,7 +11,7 @@ import { applyOp, emptyDocs, localDate, monthOf, type Docs, type Op } from './mo
 export type Status = 'loading' | 'gym' | 'login' | 'ready' | 'demo'
 export interface Health { status: Status; docs: Docs; /** Fresh data has arrived at least once (or a saved copy is showing). */ loaded: boolean; pending: number; problem: string | null }
 
-const K = { on: 'health:on', cache: 'health:cache', outbox: 'health:outbox', gym: 'health:gym-base' }
+const K = { on: 'health:on', cache: 'health:cache', outbox: 'health:outbox', gym: 'health:gym-base', passkey: 'health:passkey' }
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } },
   set: (k: string, v: string | null) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch { /* full or blocked */ } },
@@ -60,12 +61,57 @@ export async function signIn(password: string): Promise<string | null> {
     const r = await post('login', { password })
     if (!r.ok) return errorOf(r)
   } catch { return 'No connection. Try again.' }
+  return opened()
+}
+function opened(): null {
   ls.set(K.on, 'in')
+  if (state.status === 'ready') return null
   showCache()
   set({ status: 'ready', problem: null })
   void refresh()
   return null
 }
+
+// ---- passkeys
+const SITE = 'health.adarshkonchady.com'
+/** Passkeys belong to one address, so they are offered only there (and when testing on a computer). */
+export const canPasskey = () => typeof window !== 'undefined' && !!window.PublicKeyCredential && (location.hostname === SITE || location.hostname === 'localhost')
+export const usedPasskey = () => canPasskey() && ls.get(K.passkey) === '1'
+const why = (e: unknown, stopped: string) => {
+  const n = e instanceof Error ? e.name : ''
+  return n === 'NotAllowedError' || n === 'AbortError' ? stopped : e instanceof TypeError ? 'No connection. Try again.' : 'This device could not use a passkey.'
+}
+const ask = async <T,>(b: Record<string, unknown>): Promise<T> => {
+  const r = await post('passkey', b)
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string; confirm?: boolean }
+  if (!r.ok) throw new Refused(j.error ?? 'Something went wrong', !!j.confirm)
+  return j
+}
+class Refused extends Error { readonly confirm: boolean; constructor(m: string, confirm: boolean) { super(m); this.confirm = confirm } }
+export async function signInPasskey(): Promise<string | null> {
+  try {
+    const optionsJSON = await ask<Parameters<typeof startAuthentication>[0]['optionsJSON']>({ action: 'login-options' })
+    await ask({ action: 'login', response: await startAuthentication({ optionsJSON }) })
+  } catch (e) { return e instanceof Refused ? e.message : why(e, 'No passkey was used. Try again, or use your password.') }
+  ls.set(K.passkey, '1')
+  return opened()
+}
+export interface PasskeyRow { ref: string; name: string; createdAt: number; lastUsed: number | null; current: boolean }
+export async function passkeys(): Promise<PasskeyRow[] | null> {
+  try { const r = await fetch('/api/passkey'); return r.ok ? ((await r.json()) as { keys: PasskeyRow[] }).keys : null } catch { return null }
+}
+/** `confirm` means: sign in again first, then repeat. */
+export type Outcome = { ok: true } | { ok: false; error: string; confirm: boolean }
+const outcome = async (f: () => Promise<unknown>): Promise<Outcome> => {
+  try { await f(); return { ok: true } } catch (e) { return { ok: false, confirm: e instanceof Refused && e.confirm, error: e instanceof Refused ? e.message : why(e, 'No passkey was added.') } }
+}
+export const addPasskey = (name: string) => outcome(async () => {
+  const optionsJSON = await ask<Parameters<typeof startRegistration>[0]['optionsJSON']>({ action: 'add-options', name })
+  await ask({ action: 'add', name, response: await startRegistration({ optionsJSON }) })
+  ls.set(K.passkey, '1')
+})
+export const removePasskey = (ref: string) => outcome(() => ask({ action: 'remove', ref }))
+export const signOutOthers = () => outcome(() => ask({ action: 'sign-out-others' }))
 /** Sign out and remove the health data from this device. False when changes are still waiting to be saved. */
 export async function signOut(): Promise<string | null> {
   await flush()

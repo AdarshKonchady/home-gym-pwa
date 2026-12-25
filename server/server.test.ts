@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { handle } from './handler.js'
 import { GitHubStore, type Store } from './store.js'
-import { bookAttempt, makeSession, validSession } from './auth.js'
+import { bookAttempt, makeSession, readSession } from './auth.js'
+import { challengeCookie, readChallenge } from './passkeys.js'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,10 +31,11 @@ describe('sign-in', () => {
   it('gives nothing away without a cookie, with a forged one, or after it expires', async () => {
     for (const r of ['data', 'gym']) for (const c of ['', '__Host-health=9999999999999.' + 'a'.repeat(43)]) expect((await get(r, c)).status).toBe(401)
     expect((await post('op', { type: 'tick', date: '2026-01-01', id: 'a', on: true })).status).toBe(401)
-    const s = makeSession(PW, 'local', 1_700_000_000_000)
-    expect(validSession(s, PW, 'local', 1_700_000_000_001)).toBe(true)
-    expect(validSession(s, PW, 'local', 1_800_000_000_000)).toBe(false)
-    expect(validSession(s, 'another password', 'local', 1_700_000_000_001)).toBe(false)
+    const s = makeSession(PW, 'local', 'password', 1_700_000_000_000)
+    expect(readSession(s, PW, 'local', 1_700_000_000_001)).toMatchObject({ by: 'password' })
+    expect(readSession(s, PW, 'local', 1_800_000_000_000)).toBeNull()
+    expect(readSession(s, 'another password', 'local', 1_700_000_000_001)).toBeNull()
+    expect(readSession(s.replace('.password.', '.passwore.'), PW, 'local', 1_700_000_000_001)).toBeNull()
   })
   it('sets a locked-down cookie that opens the data', async () => {
     const r = await post('login', { password: PW })
@@ -62,6 +64,60 @@ describe('sign-in', () => {
     expect((await post('op', op, { cookie: c, origin: 'https://evil.test' })).status).toBe(403)
     expect((await post('op', op, { cookie: c, 'content-type': 'text/plain' })).status).toBe(403)
     expect((await post('op', op, { cookie: c })).status).toBe(200)
+  })
+})
+
+describe('ending a sign-in and passkeys', () => {
+  it('sign-out cancels that session on the server, and only that one', async () => {
+    const a = await signIn(), b = await signIn()
+    await post('logout', {}, { cookie: a })
+    expect((await get('data', a)).status).toBe(401)
+    expect((await get('data', b)).status).toBe(200)
+  })
+  it('signs out every other device but this one', async () => {
+    const a = await signIn(), b = await signIn()
+    await new Promise((r) => setTimeout(r, 5))
+    const r = await post('passkey', { action: 'sign-out-others' }, { cookie: b })
+    expect((await get('data', a)).status).toBe(401)
+    expect((await get('data', b)).status).toBe(401)
+    expect((await get('data', r.headers.get('set-cookie')!.split(';')[0])).status).toBe(200)
+  })
+  it('a session from a passkey ends when that passkey is not on the list', async () => {
+    expect((await get('data', `__Host-health=${makeSession(PW, 'local', 'abcdefgh12345678')}`)).status).toBe(401)
+  })
+  it('needs a recent sign-in to add or remove one, and any sign-in to list them', async () => {
+    expect((await get('passkey')).status).toBe(401)
+    expect((await post('passkey', { action: 'add-options', name: 'x' })).status).toBe(401)
+    const old = `__Host-health=${makeSession(PW, 'local', 'password', Date.now() - 11 * 60000)}`
+    expect((await get('passkey', old)).status).toBe(200)
+    for (const action of ['add-options', 'remove', 'sign-out-others']) {
+      const r = await post('passkey', { action, name: 'x', ref: 'x' }, { cookie: old })
+      expect([r.status, (await read(r)).confirm]).toEqual([403, true])
+    }
+  })
+  it('gives every new passkey its own user id, so one phone can hold several', async () => {
+    const c = await signIn()
+    const one = await read(await post('passkey', { action: 'add-options', name: 'Phone' }, { cookie: c }))
+    const two = await read(await post('passkey', { action: 'add-options', name: 'Phone 2' }, { cookie: c }))
+    expect(one.user.id).not.toBe(two.user.id)
+    expect(two.authenticatorSelection).toMatchObject({ residentKey: 'required', userVerification: 'required' })
+  })
+  it('only takes challenges it issued, for the same purpose, while they are fresh', async () => {
+    const ch = 'c'.repeat(43), v = challengeCookie('add', ch, 's', 1_700_000_000_000)
+    expect(readChallenge(v, 'add', 's', 1_700_000_000_001)).toBe(ch)
+    expect(readChallenge(v, 'login', 's', 1_700_000_000_001)).toBeNull()
+    expect(readChallenge(v, 'add', 'other', 1_700_000_000_001)).toBeNull()
+    expect(readChallenge(v, 'add', 's', 1_700_000_400_000)).toBeNull()
+    expect((await post('passkey', { action: 'login', response: { id: 'x' } })).status).toBe(400)
+    const ask = (await post('passkey', { action: 'login-options' })).headers.get('set-cookie')!.split(';')[0]
+    for (const response of [{ id: 'x' }, null, 'x']) expect((await post('passkey', { action: 'login', response }, { cookie: ask })).status).toBe(401)
+  })
+  it('refuses passkeys on the live site from any address but its own', async () => {
+    env = { APP_PASSWORD: PW, DATA_REPO: 'a/b', GITHUB_DATA_TOKEN: 't' }
+    expect((await post('passkey', { action: 'login-options' })).status).toBe(400)
+    const S = 'https://health.adarshkonchady.com'
+    const r = await handle('passkey', new Request(`${S}/api/passkey`, { method: 'POST', body: '{"action":"login-options"}', headers: { 'content-type': 'application/json', origin: S, host: 'health.adarshkonchady.com' } }), env)
+    expect((await read(r)).rpId).toBe('health.adarshkonchady.com')
   })
 })
 

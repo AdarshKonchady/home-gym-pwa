@@ -45,7 +45,8 @@ The same app can also track food, vitamins, labs and reports, with the workout a
 
 Redeploy after changing any of them. Changing the password signs every device out.
 
-- **Sign-in** is checked on the server (`server/auth.ts`): a signed, http-only cookie for 30 days, and at most 5 guesses per address (20 in all) every 15 minutes. Every data request needs the cookie.
+- **Sign-in** is checked on the server (`server/auth.ts`): a signed, http-only cookie for 30 days, and at most 5 guesses per address (20 in all) every 15 minutes. Every data request needs the cookie. Signing out, removing a passkey or "Sign out all other devices" cancels sessions on the server.
+- **Passkeys** (`server/passkeys.ts`, under Targets) work only at health.adarshkonchady.com. Any number up to 20, several per phone. Adding or removing one needs a sign-in from the last 10 minutes. Only public keys are stored, in `security/passkeys.json` of the data repo. The password stays as a backup.
 - **Data** is JSON in the private repo (`server/store.ts`): `profile.json`, `foods.json`, `medical.json`, `reports.json`, `days/YYYY-MM.json`, `gym.json`. **Never commit personal data to this public repo.**
 - **Offline:** changes show at once, wait on the device and are saved when the connection is back. Workouts sync between devices; finished workouts from both are kept.
 - **Run it all on a computer:** `npm run build && APP_PASSWORD='a long password' npm run dev:full`
