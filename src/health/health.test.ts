@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoDocs } from './demo'
 import { mergeGym, sameGym, stateMark, type GymBackup } from './gymMerge'
+import { soonest, whenText } from './ui/Reminders'
 import { addDays, applyOp, checkOp, dayOf, emptyDocs, labFlag, totals, vitaminsFor, weekStats, type Docs, type Op, topFoods } from './model'
 
 const meal = (id: string, kcal = 100, protein = 10): Op => ({ type: 'meal.add', date: '2026-03-01', meal: { id, at: '08:00', name: id, kcal, protein } })
@@ -73,5 +74,14 @@ describe('quick add', () => {
     const eat = (date: string, name: string, id: string) => { d = applyOp(d, { type: 'meal.add', date, meal: { id, at: '08:00', name, kcal: 1, protein: 1 } }) }
     eat('2026-01-09', 'd', '1'); eat('2026-01-10', 'd', '2'); eat('2026-01-10', 'c', '3'); eat('2025-12-01', 'e', '4')
     expect(topFoods(d, '2026-01-10').map((f) => f.id)).toEqual(['d', 'c', 'a', 'b'])
+  })
+})
+
+describe('reminders', () => {
+  it('says how far off a reminder is', () => {
+    expect([0, 1, 5, 65, -1, -3].map(whenText)).toEqual(['today', 'tomorrow', 'in 5 days', 'in 2 months', '1 day overdue', '3 days overdue'])
+  })
+  it('puts the soonest first', () => {
+    expect(soonest([{ id: 'b', text: 'B', by: '2027-02-28' }, { id: 'a', text: 'A', by: '2027-01-31' }]).map((x) => x.id)).toEqual(['a', 'b'])
   })
 })

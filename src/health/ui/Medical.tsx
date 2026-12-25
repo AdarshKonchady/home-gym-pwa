@@ -1,6 +1,7 @@
 import { labFlag, localDate, type Lab, type MedicalList, type Note } from '../model'
 import { change, useHealth } from '../store'
-import { AddForm, Card, daysUntil, fullDate, newId, Notices, RemoveButton, type FieldDef } from './parts'
+import { AddForm, Card, fullDate, newId, Notices, RemoveButton, useToast, type FieldDef } from './parts'
+import { Reminders } from './Reminders'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const save = (list: MedicalList, item: { id: string } & Record<string, unknown>) => change({ type: 'medical.save', list, item })
@@ -46,6 +47,7 @@ function Notes({ title, list, items, empty, button, label, detail }: { title: st
 export function Medical() {
   const { docs } = useHealth()
   const m = docs.medical
+  const [toast, show] = useToast()
   const tests = new Map<string, Lab[]>()
   for (const l of [...m.labs].sort((a, b) => a.date.localeCompare(b.date))) tests.set(l.test, [...(tests.get(l.test) ?? []), l])
   return (
@@ -53,11 +55,7 @@ export function Medical() {
       <h1>Medical</h1>
       <Notices />
       <div className="cols even"><div className="col">
-      <Card title="Coming up">
-        {!m.due.length && <div className="small muted">Nothing due.</div>}
-        <div>{[...m.due].sort((a, b) => a.by.localeCompare(b.by)).map((x) => <div key={x.id} className="food-row"><span style={{ minWidth: 0 }}>{x.text}<span className="small" style={{ display: 'block', color: daysUntil(x.by) < 0 ? 'var(--rest)' : 'var(--muted)' }}>{daysUntil(x.by) < 0 ? 'Overdue since' : 'By'} {fullDate(x.by)}</span></span><RemoveButton what={x.text} onRemove={() => gone('due', x.id)} /></div>)}</div>
-        <AddForm button="Add a reminder" fields={[{ key: 'text', label: 'What', required: true, wide: true }, { key: 'by', label: 'By', type: 'date', required: true }]} onSave={(v) => save('due', { id: newId(), ...v })} />
-      </Card>
+      <Reminders show={show} />
       <Card title="Lab results">
         {!tests.size && <div className="small muted">None yet. Add one, or send Claude the report and ask it to enter the values.</div>}
         {[...tests].map(([name, rows]) => <LabTest key={name} name={name} rows={rows} />)}
@@ -82,6 +80,7 @@ export function Medical() {
       <Notes title="Conditions and history" list="conditions" items={m.conditions} empty="None listed." button="Add a note" label="What" detail="Details" />
       </div></div>
       <div className="small muted">Leave out ID, insurance and record numbers.</div>
+      {toast}
     </main>
   )
 }
