@@ -6,8 +6,9 @@ import { MUSCLES, weeklyVolume } from '../domain/volume'
 import type { Settings } from '../domain/types'
 import { effectiveWeek, resetWeek, setDeloadThisWeek, swappedThisWeek, switchToday, todaysDay, useCycle, useToday, useWeekVersion } from './plan'
 import { navigate } from '../lib/router'
+import { LinkRow } from './Setup'
 
-const SHORT: Record<string, string> = { 'upper-a': 'UA', 'lower-a': 'LA', 'upper-b': 'UB', 'lower-b': 'LB', arms: 'Arms' }
+const SHORT: Record<string, string> = { 'upper-a': 'UA', 'lower-a': 'LA', 'upper-b': 'UB', 'lower-b': 'LB', arms: 'Arms', 'al-a': 'A+L', 'al-b': 'A+L', 'al-c': 'A+L' }
 const fmtSets = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n)}½`)
 
 export function Program({ settings }: { settings: Settings }) {
@@ -80,6 +81,7 @@ export function Program({ settings }: { settings: Settings }) {
           )}
         </div>
       )}
+      <div className="card"><LinkRow to="/moves" sub="Moving demos and plain steps for every exercise">Learn the moves</LinkRow></div>
       <div className="scroll">
         {WEEK_LABELS.map(([dow, label]) => {
           const id = week[dow]

@@ -2,7 +2,7 @@ import { db } from './db'
 import { exercise } from './domain/exercises'
 import { CALIBRATION_SESSIONS } from './domain/calibrate'
 import { afterCare, afterDeload, afterMorningCheck, initialState, nextTarget, onGrid } from './domain/overload'
-import { currentCarePhase, day, isCareDay } from './domain/program'
+import { currentCarePhase, day, isArmsLegs, isCareDay } from './domain/program'
 import { effectiveLoad } from './domain/equipment'
 import { mainLifts, SHORT_WARMUP_SEC, TRANSITION_SEC, SUPERSET_SWITCH_SEC } from './domain/timefit'
 import type { ProgressState, SessionPlan, SetLog, Settings, Slot } from './domain/types'
@@ -203,7 +203,8 @@ export async function finishSession(a: ActiveSession, settings: Settings, pain?:
     // carried work that got done is cleared; newly deferred work is carried to the next same-group day
     const carried = await db.carry.where('group').equals(t.group).toArray()
     for (const c of carried) if (done.has(c.slot.exerciseId)) await db.carry.delete(c.id!)
-    for (const slot of a.plan.deferred) {
+    // arms + legs days mix muscle groups, so nothing they drop is owed to an Upper or Lower day
+    if (!isArmsLegs(a.plan.dayId)) for (const slot of a.plan.deferred) {
       if (!carried.some((c) => c.slot.exerciseId === slot.exerciseId)) {
         await db.carry.add({ group: t.group === 'upper' ? 'upper' : 'lower', slot: { ...slot, sets: Math.min(slot.sets, 2) }, createdAt: Date.now() })
       }

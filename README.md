@@ -11,7 +11,14 @@ An offline-first PWA that plans muscle-growth workouts around the equipment in m
 
 All of it is editable on the **Gear** tab.
 
+### Gyms away from home
+
+Add an apartment, hotel or work gym on the **Gear** tab (dumbbell rack, bench, pull-up station, treadmill), then switch with **Training at** on the Today screen. Moves and weights change to what that gym has; the home setup and all progress stay as they are. An "Apartment gym" (5–50 lb dumbbells, flat bench, treadmill) is included.
+
 ## What it does
+
+- **Learn the moves**: every exercise has a moving demo, a one-line plain explanation, steps, the usual mistake and an easier version. Tap any exercise on Today, or open it from the Program tab.
+- **Arms + legs days**: three ~30-minute sessions (A, B, C) with biceps, triceps and legs every time. They sit beside the four-day split and don't move its rotation on.
 
 - **4-day upper/lower split** for hypertrophy (Upper A, Lower A, Upper B, Lower B), rotating automatically.
 - **Session length from 20 to 120 min.** The planner refits the day: main lifts keep ≥ 3 sets and ≥ 2:00 rest; isolation sets are trimmed first, then opposing lifts become supersets, then work moves to the next day of the same type. Long sessions add a useful extra, then longer rest, and report spare time instead of adding junk volume.
@@ -66,6 +73,8 @@ Every screen has its own URL, so the phone's back/forward buttons and swipe-back
 | Session length picker | `/today/time` |
 | All moves (and a focused move) | `/today/moves`, `?focus=N` |
 | Day editor, add, change, new custom exercise | `/program/:day/edit`, `/add`, `/pick/:i`, `/new-exercise?for=` |
+| Learn the moves, one move | `/moves`, `/moves/:id` |
+| Edit or add a gym | `/gear/place/:id`, `/gear/place/new` |
 | Workout, its moves overview, end sheet, summary | `/workout`, `/workout/moves`, `?sheet=end`, `/workout/done` |
 
 Back from a workout leaves it running (a "Workout in progress" bar sits above the tabs). Finishing or discarding pops all workout screens off history, so back never reopens a finished workout. Scroll position, expanded program days and unsaved editor drafts survive back/forward. `vercel.json` rewrites unknown paths to `index.html` so deep links load.

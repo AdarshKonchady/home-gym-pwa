@@ -1,3 +1,4 @@
+import { APARTMENT, HOME, validPlaces } from './places'
 import type { Settings } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -10,6 +11,8 @@ export const DEFAULT_SETTINGS: Settings = {
   handles: 2,
   gear: {},
   customGear: [],
+  places: [APARTMENT],
+  placeId: HOME,
   trainDays: [1, 2, 4, 5],
   foosballDays: [],
   carePhase: 'calm',
@@ -35,6 +38,9 @@ export function migrateSettings(saved: Partial<Settings>): Settings {
   else if (s.pbMicro !== null && ![0, 1, 2].includes(s.pbMicro as number)) s.pbMicro = 1
   if (!Array.isArray(s.customGear)) s.customGear = []
   if (typeof s.gear !== 'object' || s.gear == null) s.gear = {}
+  s.places = validPlaces(saved.places ?? DEFAULT_SETTINGS.places)
+  if (s.placeId !== HOME && !s.places.some((p) => p.id === s.placeId)) s.placeId = HOME
+  delete s.dumbbells
   // Sessions are built around 20–30 minutes; the old 45-minute default moves to 30 once.
   if ((s.minutesV ?? 1) < 2) {
     if (s.defaultMinutes === 45) s.defaultMinutes = 30

@@ -12,18 +12,28 @@ export type Pattern = 'push' | 'pull' | 'squat' | 'hinge' | 'lunge' | 'arms' | '
 export type LoadKind = 'powerblock' | 'bar' | 'ezbar' | 'leg' | 'handle' | 'bodyweight' | 'bodyweight-plus'
 
 /** Equipment a move can need. Built-in ids, or `custom-…` for equipment the user added. */
-export type GearId = 'bench' | 'leg' | 'tower' | 'stands' | 'treadmill' | 'bar' | 'ez' | 'handles' | (string & {})
+export type GearId = 'bench' | 'incline' | 'dumbbells' | 'leg' | 'tower' | 'stands' | 'treadmill' | 'bar' | 'ez' | 'handles' | (string & {})
 
 /** Triceps-care phase: holds only, slow loaded lowering, fast light reps, then a light upkeep routine. */
 export type CarePhase = 'calm' | 'build' | 'speed' | 'maintain'
 
 export interface CustomGear { id: string; name: string }
 
+/** A gym away from home (an apartment or hotel gym). Home itself is the rest of the settings. */
+export interface Place {
+  id: string
+  name: string
+  /** Fixed dumbbells on the rack, lb each; null when there are none. */
+  dumbbells: { min: number; max: number; step: number; hidden: number[] } | null
+  /** Stations the gym has. Unlike at home, anything not listed as true is missing. */
+  gear: Record<string, boolean>
+}
+
 export type DemoKey =
   | 'bench-flat' | 'bench-incline' | 'pushup' | 'pullup' | 'chinup' | 'ohp-seated' | 'row-one-arm' | 'row-chest-supported'
   | 'curl-ez' | 'curl-incline' | 'dip' | 'skull-crusher' | 'lateral-raise'
-  | 'goblet-squat' | 'split-squat' | 'rdl' | 'rdl-single' | 'step-up' | 'reverse-lunge'
-  | 'leg-curl' | 'leg-extension' | 'calf-raise' | 'knee-raise' | 'leg-raise'
+  | 'goblet-squat' | 'split-squat' | 'split-stance' | 'rdl' | 'rdl-single' | 'step-up' | 'reverse-lunge'
+  | 'leg-curl' | 'leg-extension' | 'calf-raise' | 'knee-raise' | 'leg-raise' | 'floor-leg-raise'
   | 'tri-iso' | 'kickback' | 'oh-extension' | 'forearm-rotation'
 
 /** Which way the palms face: up (palm toward you in the demo), down (back of the hand), or neutral (thumbs up). */
@@ -99,6 +109,12 @@ export interface Settings {
   /** Which pieces of equipment are owned. Missing keys count as owned. */
   gear: Record<string, boolean>
   customGear: CustomGear[]
+  /** Gyms away from home. */
+  places: Place[]
+  /** Where the user trains now: 'home' or a place id. */
+  placeId: string
+  /** Dumbbells at the current place (lb). Worked out by `atPlace`, never saved; missing at home. */
+  dumbbells?: number[]
   /** Training days (JS getDay: Sun=0 … Sat=6), exactly four. */
   trainDays: number[]
   /** Nights the user plays foosball. */

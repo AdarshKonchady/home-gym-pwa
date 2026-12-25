@@ -91,15 +91,21 @@ export function handleLoads(plates: Record<string, number>, handles: number): nu
   return handles >= 2 ? subsetSums(pairs(plates)) : legLoads(plates)
 }
 
+/** Dumbbell weights (lb per hand) where the user is: the rack's fixed pairs, or the PowerBlocks at home. */
+export function dumbbellSettings(s: Settings): number[] {
+  if (s.dumbbells) return s.dumbbells.length ? s.dumbbells : [0]
+  return powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)
+}
+
 export function loadSteps(kind: LoadKind, s: Settings): number[] {
   switch (kind) {
-    case 'powerblock': return powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)
+    case 'powerblock': return dumbbellSettings(s)
     case 'bar':
     case 'ezbar': return barLoads(s.plates)
     case 'leg': return legLoads(s.plates)
     case 'handle': return handleLoads(s.plates, s.handles)
     case 'bodyweight': return [0]
-    case 'bodyweight-plus': return [0, ...powerblockSettings(s.pbStage, s.pbHidden, s.pbMicro ?? null)]
+    case 'bodyweight-plus': return [...new Set([0, ...dumbbellSettings(s)])]
   }
 }
 
@@ -221,7 +227,7 @@ export function powerblockSteps(from: number | null, to: number): string[] {
 /** What to set up before the set: PowerBlock setting or plates. */
 export function setupHint(kind: LoadKind, s: Settings, load: number, ex?: Pick<Exercise, 'pattern'>): string {
   switch (kind) {
-    case 'powerblock': return `Set PowerBlocks to ${load} lb`
+    case 'powerblock': return s.dumbbells ? `Take ${load} lb from the dumbbell rack` : `Set PowerBlocks to ${load} lb`
     case 'bar':
     case 'ezbar': return platesPerSide(s.plates, load)
     case 'leg': return load > 0 ? `${plateSet(s.plates, load, 1)} on the leg attachment` : 'No plates'
@@ -231,7 +237,7 @@ export function setupHint(kind: LoadKind, s: Settings, load: number, ex?: Pick<E
     case 'bodyweight': return 'No equipment to set up'
     case 'bodyweight-plus':
       if (load <= 0) return 'Bodyweight only'
-      return ex?.pattern === 'push' ? `Wear a backpack with about ${load} lb in it` : `Hold one PowerBlock at ${load} lb between your feet, or wear a backpack`
+      return ex?.pattern === 'push' ? `Wear a backpack with about ${load} lb in it` : s.dumbbells ? `Hold a ${load} lb dumbbell between your feet, or wear a backpack` : `Hold one PowerBlock at ${load} lb between your feet, or wear a backpack`
   }
 }
 
@@ -253,13 +259,14 @@ export const BUILT_IN_GEAR: { id: GearId; name: string; detail: string }[] = [
 ]
 
 export const GEAR_NAMES: Record<string, string> = {
-  bench: 'adjustable bench', leg: 'leg attachment', tower: 'power tower', stands: 'squat stands', treadmill: 'treadmill',
+  bench: 'bench', incline: 'bench that tilts up', dumbbells: 'dumbbells', leg: 'leg attachment', tower: 'power tower', stands: 'squat stands', treadmill: 'treadmill',
   bar: 'straight bar', ez: 'EZ bar', handles: 'spin-lock handles',
 }
 
 /** Owned unless switched off. Handles count as owned only when at least one is listed. */
 export function hasGear(s: Settings, id: GearId): boolean {
   if (id === 'handles') return s.handles > 0
+  if (id === 'dumbbells') return !s.dumbbells || s.dumbbells.length > 0
   if (id.startsWith('custom-')) return s.customGear.some((g) => g.id === id) && s.gear[id] !== false
   return s.gear[id] !== false
 }
@@ -267,6 +274,7 @@ export function hasGear(s: Settings, id: GearId): boolean {
 /** Equipment the move needs that the user doesn't have. */
 export function missingGear(ex: Exercise, s: Settings): GearId[] {
   const need = new Set<GearId>(ex.requires ?? [])
+  if (ex.load === 'powerblock') need.add('dumbbells')
   if (ex.load === 'bar') need.add('bar')
   if (ex.load === 'ezbar') need.add('ez')
   if (ex.load === 'handle') need.add('handles')
