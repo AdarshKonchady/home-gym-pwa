@@ -1,5 +1,5 @@
 /** Password sign-in: signed, http-only cookies and a limit on wrong guesses that all servers share. */
-import { createHmac, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { update, type Store } from './store.js'
 
 export const COOKIE = '__Host-health'
@@ -20,20 +20,24 @@ export function checkPassword(given: string, password: string, salt: string): bo
 }
 
 const sign = (body: string, key: Buffer) => createHmac('sha256', key).update(body).digest('base64url')
+export const sameText = (a: string, b: string) => same(Buffer.from(a), Buffer.from(b))
+/** Who signed in and when. `by` is "password" or a passkey's reference. */
+export interface Session { id: string; at: number; exp: number; by: string }
 /** Changing the password signs every device out, because the signing key comes from it. */
-export function makeSession(password: string, salt: string, now = Date.now()): string {
-  const exp = String(now + SESSION_DAYS * 86400000)
-  return `${exp}.${sign(exp, keyFor(password, salt))}`
+export function makeSession(password: string, salt: string, by = 'password', now = Date.now()): string {
+  const body = `${now + SESSION_DAYS * 86400000}.${now}.${by}.${randomBytes(12).toString('base64url')}`
+  return `${body}.${sign(body, keyFor(password, salt))}`
 }
-export function validSession(value: string | null, password: string, salt: string, now = Date.now()): boolean {
-  const m = /^(\d{13})\.([\w-]{43})$/.exec(value ?? '')
-  if (!m || Number(m[1]) < now) return false
-  return same(Buffer.from(m[2]), Buffer.from(sign(m[1], keyFor(password, salt))))
+/** The session in a cookie if it is genuine and not too old. Whether it was cancelled is checked separately. */
+export function readSession(value: string | null, password: string, salt: string, now = Date.now()): Session | null {
+  const m = /^((\d{13})\.(\d{13})\.([\w-]{8,16})\.([\w-]{16}))\.([\w-]{43})$/.exec(value ?? '')
+  if (!m || Number(m[2]) < now || !sameText(m[6], sign(m[1], keyFor(password, salt)))) return null
+  return { exp: Number(m[2]), at: Number(m[3]), by: m[4], id: m[5] }
 }
 
-export const cookie = (value: string, maxAge: number) => `${COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`
-export function readCookie(header: string | null): string | null {
-  for (const part of (header ?? '').split(';')) { const [k, ...v] = part.trim().split('='); if (k === COOKIE) return v.join('=') }
+export const cookie = (value: string, maxAge: number, name = COOKIE) => `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`
+export function readCookie(header: string | null, name = COOKIE): string | null {
+  for (const part of (header ?? '').split(';')) { const [k, ...v] = part.trim().split('='); if (k === name) return v.join('=') }
   return null
 }
 

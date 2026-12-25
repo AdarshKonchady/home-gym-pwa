@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { goBack } from '../../lib/router'
 import { SubHeader } from '../../ui/Setup'
 import { change, signOut, useHealth } from '../store'
+import { Passkeys } from './Passkeys'
 import { Card, Notices } from './parts'
 
 /** /targets — daily targets, goals and sign-out. */
@@ -25,9 +26,10 @@ export function Targets() {
       </label>
       {wrong && <div role="alert" style={{ color: '#ffb4a8' }}>{wrong}</div>}
       <button className="btn primary" disabled={!!wrong} onClick={() => { change({ type: 'profile.save', profile: { ...p, kcal, proteinMin: lo, proteinMax: hi, weightGoal: w, goals } }); goBack('/hub') }}>Save</button>
+      {status === 'ready' && <Passkeys />}
       {status === 'ready' && (
         <Card title="This device">
-          <div className="small muted">Signing out removes your food and medical data from this device. Workouts stay on it. To sign out every device, change the password in Vercel and redeploy.</div>
+          <div className="small muted">Signing out removes your food and medical data from this device. Workouts stay on it. You stay signed in for 30 days.</div>
           {pending > 0 && <div className="small muted">{pending} {pending === 1 ? 'change is' : 'changes are'} still being saved.</div>}
           <button className="btn danger" onClick={async () => setMsg(await signOut())}>Sign out</button>
           {msg && <div role="alert" className="small" style={{ color: '#ffb4a8' }}>{msg}</div>}
