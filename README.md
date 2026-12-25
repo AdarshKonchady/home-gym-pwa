@@ -33,6 +33,23 @@ Add an apartment, hotel or work gym on the **Gear** tab (dumbbell rack, bench, p
 - **Progress**: estimated-max trend per lift, hard sets per muscle this week vs. target, best sets, history.
 - **Offline and private**: everything is stored on the device (IndexedDB), with persistent storage requested so the browser does not clear it. Back up to Google Drive, Files or iCloud from the share sheet; the Today screen reminds you weekly once you have a few workouts.
 
+## Private health dashboard
+
+The same app can also track food, vitamins, labs and reports, with the workout app as one section (Today, Food, Workout, Medical, Reports). It turns on when three settings exist in Vercel; until then only the workout app shows, and `/hub` opens the dashboard with sample data.
+
+| Vercel environment variable | What it is |
+|---|---|
+| `APP_PASSWORD` | The sign-in password, 12 characters or more |
+| `DATA_REPO` | The private repo for the data, as `owner/name` |
+| `GITHUB_DATA_TOKEN` | A fine-grained GitHub token for **that repo only**, with Contents: read and write |
+
+Redeploy after changing any of them. Changing the password signs every device out.
+
+- **Sign-in** is checked on the server (`server/auth.ts`): a signed, http-only cookie for 30 days, and at most 5 guesses per address (20 in all) every 15 minutes. Every data request needs the cookie.
+- **Data** is JSON in the private repo (`server/store.ts`): `profile.json`, `foods.json`, `medical.json`, `reports.json`, `days/YYYY-MM.json`, `gym.json`. **Never commit personal data to this public repo.**
+- **Offline:** changes show at once, wait on the device and are saved when the connection is back. Workouts sync between devices; finished workouts from both are kept.
+- **Run it all on a computer:** `npm run build && APP_PASSWORD='a long password' npm run dev:full`
+
 ## Stack
 
 Vite + React + TypeScript · vite-plugin-pwa (Workbox) · Dexie (IndexedDB) · Vitest. Exercise demos are an animated SVG figure driven by per-exercise keyframes (`src/demo`).
@@ -41,6 +58,8 @@ Vite + React + TypeScript · vite-plugin-pwa (Workbox) · Dexie (IndexedDB) · V
 src/domain   pure logic: exercises, program, equipment loads, overload engine, session-length fitting (+ tests)
 src/demo     animated exercise figure
 src/ui       screens
+src/health   the health dashboard: data model (shared with the server), saving, sync, screens
+server, api  sign-in and data functions (Vercel)
 src/session.ts  session steps, saving, next targets
 ```
 

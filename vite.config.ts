@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Home Gym',
-        short_name: 'Home Gym',
-        description: 'Muscle-growth workouts for your home gym, with progressive overload and timers.',
+        name: 'Health & Gym',
+        short_name: 'Health',
+        description: 'Food, workouts and health notes in one private place.',
         theme_color: '#0b0e13',
         background_color: '#0b0e13',
         display: 'standalone',
@@ -29,6 +29,7 @@ export default defineConfig({
         // the 3D figure (about 430 KB) is cached the first time a demo shows, not on install
         globIgnores: ['fig/**', 'lab/**'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/fig/'),
@@ -44,5 +45,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'server/**/*.test.ts'] },
 })

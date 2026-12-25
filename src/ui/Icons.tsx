@@ -14,3 +14,6 @@ export const IconUp = () => <svg {...base} width={16} height={16} stroke="var(--
 export const IconChevron = () => <svg {...base} width={12} height={12} strokeWidth={2.4} stroke="var(--muted)"><path d="M6 9l6 6 6-6" /></svg>
 export const IconSound = ({ on }: { on: boolean }) => <svg {...base} width={20} height={20}><path d="M11 5L6 9H3v6h3l5 4z" />{on ? <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /> : <path d="M16 9l5 6M21 9l-5 6" />}</svg>
 export const IconGrid = ({ size = 20 }: { size?: number }) => <svg {...base} width={size} height={size}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+export const IconFood = () => <svg {...base}><path d="M5 3v7a3 3 0 006 0V3M8 3v18M19 21V3c-3 1-4 4-4 8h4" /></svg>
+export const IconDumbbell = () => <svg {...base}><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12" /></svg>
+export const IconMedical = () => <svg {...base}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8v8M8 12h8" /></svg>
