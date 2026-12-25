@@ -29,11 +29,11 @@ export function CareScreen({ settings }: { settings: Settings }) {
       {!settings.care && (
         <div className="card between" style={{ gap: 12 }}>
           <span className="small">Triceps care is off. Turn it on to add the routine to Today and swap dips and skull crushers for gentler moves.</span>
-          <button className="btn accent-outline" style={{ minHeight: 40 }} onClick={() => void patchSettings({ care: true, carePhaseSince: settings.carePhaseSince ?? Date.now() })}>Turn on</button>
+          <button className="btn accent-outline" style={{ minHeight: 40, flexShrink: 0 }} onClick={() => void patchSettings({ care: true, carePhaseSince: settings.carePhaseSince ?? Date.now() })}>Turn on</button>
         </div>
       )}
       {tip && settings.care && (
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderColor: 'rgba(200,242,90,0.45)' }} role="status">
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)' }} role="status">
           <div style={{ fontWeight: 600 }}>Ready for {CARE_PHASES.find((p) => p.id === tip.to)!.name}?</div>
           <div className="small muted">{tip.why}</div>
           <button className="btn accent-outline" onClick={() => pick(tip.to)}>Move to {CARE_PHASES.find((p) => p.id === tip.to)!.name}</button>
@@ -44,7 +44,7 @@ export function CareScreen({ settings }: { settings: Settings }) {
           const on = settings.carePhase === p.id
           return (
             <button key={p.id} role="radio" aria-checked={on} className="card" onClick={() => pick(p.id)}
-              style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, border: on ? '2px solid var(--accent)' : undefined, background: on ? 'rgba(200,242,90,0.08)' : undefined }}>
+              style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, border: on ? '2px solid var(--accent)' : undefined, background: on ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : undefined }}>
               <span className="between"><strong>{i + 1}. {p.name}</strong><span className="small muted">{p.perWeek}× a week{on && since != null ? ` · ${since === 0 ? 'started today' : `${since} ${since === 1 ? 'day' : 'days'} in`}` : ''}</span></span>
               <span className="small muted">{p.what}</span>
             </button>
@@ -63,7 +63,7 @@ export function CareScreen({ settings }: { settings: Settings }) {
           {recent.map((e) => (
             <div key={`${e.at}-${e.when}`} className="between small">
               <span>{new Date(e.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {e.when === 'morning' ? 'next morning' : 'after care'}</span>
-              <span style={{ color: e.pain >= 6 ? '#ff6b6b' : e.pain >= 4 ? 'var(--rest)' : 'var(--accent)', fontWeight: 600 }}>{e.pain}/10</span>
+              <span style={{ color: e.pain >= 6 ? 'var(--danger)' : e.pain >= 4 ? 'var(--rest)' : 'var(--accent)', fontWeight: 600 }}>{e.pain}/10</span>
             </div>
           ))}
         </div>
@@ -102,7 +102,7 @@ export function TrainingDays({ settings }: { settings: Settings }) {
           const on = train.includes(d)
           return (
             <button key={d} aria-pressed={on} aria-label={`${LONG_DAY[d]}${on ? `, ${day(week[d] ?? 'upper-a').name}` : ', rest'}`} onClick={() => toggleTrain(d)}
-              style={{ minHeight: 64, borderRadius: 10, border: on ? '2px solid var(--accent)' : '1px solid var(--line)', background: on ? 'rgba(200,242,90,0.12)' : 'var(--card)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 0 }}>
+              style={{ minHeight: 64, borderRadius: 10, border: on ? '2px solid var(--accent)' : '1px solid var(--line)', background: on ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'var(--card)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 0 }}>
               <span className="small" style={{ color: 'var(--muted)' }}>{label}</span>
               <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: on ? 'var(--accent)' : 'var(--faint)' }}>{on && valid ? SHORT[week[d] ?? ''] ?? '' : on ? '✓' : care.includes(d) ? 'care' : '—'}</span>
             </button>
@@ -117,7 +117,7 @@ export function TrainingDays({ settings }: { settings: Settings }) {
           const on = foos.includes(d)
           return (
             <button key={d} aria-pressed={on} aria-label={`${LONG_DAY[d]} foosball`} onClick={() => toggleFoos(d)}
-              style={{ minHeight: 48, borderRadius: 10, border: on ? '2px solid var(--info)' : '1px solid var(--line)', background: on ? 'rgba(142,197,255,0.12)' : 'var(--card)', fontWeight: 600, fontSize: '0.9375rem', color: on ? 'var(--info)' : 'var(--muted)' }}>{label}</button>
+              style={{ minHeight: 48, borderRadius: 10, border: on ? '2px solid var(--info)' : '1px solid var(--line)', background: on ? 'color-mix(in srgb, var(--info) 12%, transparent)' : 'var(--card)', fontWeight: 600, fontSize: '0.9375rem', color: on ? 'var(--info)' : 'var(--muted)' }}>{label}</button>
           )
         })}
       </div>

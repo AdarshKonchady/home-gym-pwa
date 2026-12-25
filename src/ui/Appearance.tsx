@@ -1,0 +1,27 @@
+import { saveTheme, useTheme } from '../lib/theme'
+
+const icon = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
+
+/** Switches between light and dark straight away. */
+export function ThemeButton() {
+  const { dark } = useTheme()
+  return (
+    <button className="round-btn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => saveTheme(dark ? 'light' : 'dark')}>
+      {dark
+        ? <svg {...icon}><circle cx="12" cy="12" r="4" /><path d="M12 3v1.5M12 19.5V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M18.400 5.600l-1.100 1.100M6.700 17.300l-1.100 1.100" /></svg>
+        : <svg {...icon}><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500Z" /></svg>}
+    </button>
+  )
+}
+
+export function AppearanceCard() {
+  const { theme } = useTheme()
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2>Appearance</h2>
+      <div className="seg" role="group" aria-label="Appearance">
+        {([['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([id, label]) => <button key={id} aria-pressed={theme === id} onClick={() => saveTheme(id)}>{label}</button>)}
+      </div>
+    </div>
+  )
+}

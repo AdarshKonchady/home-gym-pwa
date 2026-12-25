@@ -24,7 +24,7 @@ export function Login() {
         <label className="field">Password
           <input type="password" name="password" autoComplete="current-password" autoFocus={!first} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} aria-describedby="login-error" />
         </label>
-        <div id="login-error" role="alert" style={{ color: '#ffb4a8', minHeight: 22 }}>{err}</div>
+        <div id="login-error" role="alert" style={{ color: 'var(--danger)', minHeight: 22 }}>{err}</div>
         <button className={`btn${first ? '' : ' primary'}`} disabled={!pw || busy}>{busy ? 'Checking…' : 'Sign in'}</button>
       </form>
       {!first && key}

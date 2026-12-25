@@ -2,29 +2,27 @@ import { useEffect, useState } from 'react'
 import { STARTER_FOODS } from '../demo'
 import { addDays, dayOf, localDate, totals, type Food as FoodItem, type Meal } from '../model'
 import { change, needMonth, useHealth } from '../store'
-import { AddForm, Card, longDate, Meter, n0, newId, Notices, RemoveButton } from './parts'
+import { AddForm, Card, clock, longDate, Meter, n0, newId, Notices, RemoveButton, useToast } from './parts'
 
-const clock = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` }
 const nums = (x: { kcal: number; protein: number; est?: boolean }) => `${x.est ? '~' : ''}${n0(x.kcal)} cal · ${n0(x.protein)} g protein`
 
 /** /food — what was eaten on a day, and one-tap regulars. */
 export function Food() {
   const { docs, loaded } = useHealth()
   const today = localDate()
-  const [date, setDate] = useState(today)
-  const [toast, setToast] = useState<{ text: string; undo: () => void } | null>(null)
+  const [date, setDate] = useState(() => { const d = new URLSearchParams(location.search).get('date'); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today ? d : today })
+  const [toast, show] = useToast()
   const [editing, setEditing] = useState(false)
   useEffect(() => { needMonth(date) }, [date])
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t) }, [toast])
   const day = dayOf(docs, date), t = totals(day), p = docs.profile
   const add = (m: Omit<Meal, 'id' | 'at'>) => {
     const meal: Meal = { ...m, id: newId(), at: date === today ? clock() : '12:00' }
     change({ type: 'meal.add', date, meal })
-    setToast({ text: `Added ${m.name}`, undo: () => change({ type: 'meal.remove', date, id: meal.id }) })
+    show(`Added ${m.name}`, () => change({ type: 'meal.remove', date, id: meal.id }))
   }
   const remove = (m: Meal) => {
     change({ type: 'meal.remove', date, id: m.id })
-    setToast({ text: `Removed ${m.name}`, undo: () => change({ type: 'meal.add', date, meal: m }) })
+    show(`Removed ${m.name}`, () => change({ type: 'meal.add', date, meal: m }))
   }
   const addFood = (f: FoodItem) => add({ name: f.name, kcal: f.kcal, protein: f.protein, ...(f.est ? { est: true } : {}) })
   return (
@@ -35,9 +33,9 @@ export function Food() {
         <button className="btn icon" aria-label="Day after" disabled={date >= today} onClick={() => setDate(addDays(date, 1))}>›</button>
       </div>
       <Notices />
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Meter label="Calories" value={t.kcal} goal={p.kcal} goalText={p.kcal.toLocaleString('en-US')} unit="cal" />
-        <Meter label="Protein" value={t.protein} goal={p.proteinMin} goalText={`${p.proteinMin}–${p.proteinMax} g`} unit="g" />
+      <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))', gap: 20 }}>
+        <Meter label="Calories" value={t.kcal} goal={p.kcal} goalText={p.kcal.toLocaleString('en-US')} unit="cal" color="var(--cal)" />
+        <Meter label="Protein" value={t.protein} goal={p.proteinMin} goalText={`${p.proteinMin}–${p.proteinMax} g`} unit="g" color="var(--pro)" />
       </div>
 
       <Card title="Eaten">
@@ -71,7 +69,7 @@ export function Food() {
           onSave={(v) => add({ name: String(v.name), kcal: Number(v.kcal), protein: Number(v.protein ?? 0) })} />
         <div className="small muted">Don’t know the numbers? Send Claude a photo of the plate or label and ask it to log the meal here. “~” marks an estimate.</div>
       </Card>
-      {toast && <div className="toast" role="status"><span>{toast.text}</span><button className="btn ghost" style={{ border: 0, color: 'var(--accent)', minHeight: 40 }} onClick={() => { toast.undo(); setToast(null) }}>Undo</button></div>}
+      {toast}
     </main>
   )
 }

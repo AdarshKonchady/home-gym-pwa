@@ -6,10 +6,11 @@ import { day } from '../../domain/program'
 import type { Settings } from '../../domain/types'
 import { navigate } from '../../lib/router'
 import { todaysMinutes, usePlan, useToday } from '../../ui/plan'
-import { IconCheck, IconPlay } from '../../ui/Icons'
-import { addDays, dayOf, localDate, totals, vitaminsFor } from '../model'
+import { ThemeButton } from '../../ui/Appearance'
+import { IconCheck } from '../../ui/Icons'
+import { addDays, dayOf, localDate, topFoods, totals, vitaminsFor, type Food } from '../model'
 import { change, finishedSince, useHealth } from '../store'
-import { Card, daysUntil, fullDate, longDate, Meter, More, Notices } from './parts'
+import { Card, clock, daysUntil, fullDate, longDate, More, n0, newId, Notices, shortDay, useToast } from './parts'
 
 export function Ticks({ date }: { date: string }) {
   const { docs } = useHealth()
@@ -40,10 +41,72 @@ function WorkoutFor({ dayId, settings, done, scheduled, week }: { dayId: string;
   const plan = usePlan(dayId, todaysMinutes(settings.defaultMinutes), settings)
   const names = plan.blocks.flatMap((b) => b.items.map((s) => exercise(s.exerciseId).name.split(' (')[0]))
   return (
-    <Card title="Workout" right={<span className="small muted">{week} this week</span>}>
-      <div><strong>{done ? 'Done for today' : day(dayId).name}</strong>{!done && <span className="muted"> · about {Math.round(plan.estimatedSec / 60)} min{scheduled ? '' : ' · rest day, optional'}</span>}</div>
-      {!done && <div className="small muted">{names.join(', ')}</div>}
-      <button className={done ? 'btn' : 'btn accent-outline'} onClick={() => navigate('/', { replace: true })}>{done ? 'See what’s next' : <><IconPlay /> Open workout</>}</button>
+    <section className="hero">
+      <div style={{ minWidth: 0 }}>
+        <div className="sub">Workout · {done ? `${week} this week` : `${Math.round(plan.estimatedSec / 60)} min${scheduled ? '' : ' · rest day, optional'}`}</div>
+        <h2>{done ? 'Done for today' : day(dayId).name}</h2>
+        <div className="sub">{done ? 'Nice work. Rest up.' : `${names.length} moves · ${week} done this week`}</div>
+      </div>
+      <button onClick={() => navigate('/', { replace: true })}>{done ? 'What’s next' : 'Open'}</button>
+    </section>
+  )
+}
+
+/** The last seven days: a dot means food was logged. Tap one to see that day. */
+function Week({ date }: { date: string }) {
+  const { docs } = useHealth()
+  return (
+    <div className="week">
+      {Array.from({ length: 7 }, (_, i) => addDays(date, i - 6)).map((d) => {
+        const on = dayOf(docs, d).meals.length > 0
+        return <button key={d} aria-current={d === date ? 'date' : undefined} aria-label={`${longDate(d)}, ${on ? 'food logged' : 'no food logged'}`} onClick={() => navigate(d === date ? '/food' : `/food?date=${d}`)}>{shortDay(d)}<b>{Number(d.slice(8))}</b><i className={on ? 'on' : ''} /></button>
+      })}
+    </div>
+  )
+}
+
+function Rings({ kcal, protein, kcalGoal, proteinGoal }: { kcal: number; protein: number; kcalGoal: number; proteinGoal: number }) {
+  const ring = (r: number, v: number, goal: number, color: string) => {
+    const len = 2 * Math.PI * r, on = goal > 0 ? Math.min(1, v / goal) * len : 0
+    return <><circle cx="64" cy="64" r={r} stroke="var(--card-2)" />{on > 0 && <circle cx="64" cy="64" r={r} stroke={color} strokeDasharray={`${on} ${len}`} />}</>
+  }
+  const row = (label: string, color: string, v: string, left: number, unit: string, goal: number) => (
+    <div>
+      <div className="key"><span className="dot" style={{ background: color }} />{label}</div>
+      <div className="big-num" style={{ fontSize: '1.875rem', fontWeight: 800, margin: '2px 0', fontVariantNumeric: 'tabular-nums' }}>{v}</div>
+      <div className="small muted">{left > 0 ? `${n0(left)}${unit} left of ${n0(goal)}${unit}` : 'Target reached'}</div>
+    </div>
+  )
+  return (
+    <section className="card rings">
+      <svg viewBox="0 0 128 128" aria-hidden="true"><g fill="none" strokeWidth="13" strokeLinecap="round" transform="rotate(-90 64 64)">{ring(56, kcal, kcalGoal, 'var(--cal)')}{ring(39, protein, proteinGoal, 'var(--pro)')}</g></svg>
+      <div style={{ flex: '1 1 8rem', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {row('Calories', 'var(--cal)', n0(kcal), kcalGoal - kcal, '', kcalGoal)}
+        {row('Protein', 'var(--pro)', `${n0(protein)} g`, proteinGoal - protein, ' g', proteinGoal)}
+      </div>
+    </section>
+  )
+}
+
+function QuickAdd({ date, show }: { date: string; show: (text: string, undo: () => void) => void }) {
+  const { docs } = useHealth()
+  // the order is kept while the screen is open, so a tile never moves under your finger
+  const [ids] = useState(() => topFoods(docs, date).map((f) => f.id))
+  const foods = ids.map((id) => docs.foods.find((f) => f.id === id)).filter((f) => f != null)
+  const meals = dayOf(docs, date).meals
+  const add = (f: Food) => {
+    const id = newId()
+    change({ type: 'meal.add', date, meal: { id, at: clock(), name: f.name, kcal: f.kcal, protein: f.protein, ...(f.est ? { est: true } : {}) } })
+    show(`Added ${f.name}`, () => change({ type: 'meal.remove', date, id }))
+  }
+  return (
+    <Card title="Quick add" right={<More to="/food">All foods</More>}>
+      {foods.length ? (
+        <div className="quick">{foods.map((f) => {
+          const n = meals.filter((m) => m.name === f.name).length
+          return <button key={f.id} aria-label={`Add ${f.name}, ${f.unit}${n ? `. ${n} today` : ''}`} onClick={() => add(f)}><span style={{ minWidth: 0 }}><strong>{f.name}</strong><span className="small muted">{f.est ? '~' : ''}{n0(f.kcal)} cal · {n0(f.protein)} g</span></span><span className="plus">{n ? `×${n}` : '+'}</span></button>
+        })}</div>
+      ) : <div className="small muted">Add your regular foods under Food, and they show up here.</div>}
     </Card>
   )
 }
@@ -76,6 +139,7 @@ function WeightCard({ date }: { date: string }) {
 export function Hub({ settings }: { settings: Settings }) {
   const { docs, loaded } = useHealth()
   const date = localDate()
+  const [toast, show] = useToast()
   const p = docs.profile, t = totals(dayOf(docs, date))
   const due = [...docs.medical.due].filter((x) => daysUntil(x.by) <= 60).sort((a, b) => a.by.localeCompare(b.by))
   const report = [...docs.reports].sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -84,14 +148,12 @@ export function Hub({ settings }: { settings: Settings }) {
     <main className="screen">
       <div className="between">
         <div><div className="eyebrow">{longDate(date)}</div><h1>Today</h1></div>
-        <button className="chip" onClick={() => navigate('/targets')}>Targets</button>
+        <div className="row" style={{ gap: 8 }}><ThemeButton /><button className="chip" onClick={() => navigate('/targets')}>Targets</button></div>
       </div>
       <Notices />
-      <Card title="Food" right={<More to="/food">Details</More>}>
-        <Meter label="Calories" value={t.kcal} goal={p.kcal} goalText={p.kcal.toLocaleString('en-US')} unit="cal" />
-        <Meter label="Protein" value={t.protein} goal={p.proteinMin} goalText={`${p.proteinMin}–${p.proteinMax} g`} unit="g" />
-        <button className="btn primary" onClick={() => navigate('/food', { replace: true })}>+ Add food</button>
-      </Card>
+      <Week date={date} />
+      <Rings kcal={t.kcal} protein={t.protein} kcalGoal={p.kcal} proteinGoal={p.proteinMin} />
+      <QuickAdd key={date} date={date} show={show} />
       <Card title="Vitamins"><Ticks date={date} /></Card>
       <WorkoutCard settings={settings} />
       <WeightCard date={date} />
@@ -101,6 +163,7 @@ export function Hub({ settings }: { settings: Settings }) {
         </Card>
       )}
       {report && <Card title="Latest report" right={<More to="/reports">Reports</More>}><strong>{report.title}</strong><div className="muted">{report.summary}</div></Card>}
+      {toast}
     </main>
   )
 }

@@ -9,6 +9,7 @@ import { CARE_PHASES } from '../domain/program'
 import type { CustomGear, Settings } from '../domain/types'
 import { goBack, navigate } from '../lib/router'
 import { DEFAULT_TEXT_SIZE, readTextSize, saveTextSize, stepTextSize, TEXT_SIZES } from '../lib/textSize'
+import { AppearanceCard } from './Appearance'
 import { PlacesCard } from './Places'
 import { IconBack, IconChevron, IconSound } from './Icons'
 
@@ -210,6 +211,8 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         </div>
         <div className="small muted">On top of your phone's own text size.{textSize !== DEFAULT_TEXT_SIZE && <> <button className="link-btn" style={{ minHeight: 0, padding: 0 }} onClick={() => { setTextSize(DEFAULT_TEXT_SIZE); saveTextSize(DEFAULT_TEXT_SIZE) }}>Reset to {DEFAULT_TEXT_SIZE}%</button></>}</div>
       </div>
+
+      <AppearanceCard />
 
       <label className="card toggle">
         <span className="row"><IconSound on={s.sound} /> Sound cues (tempo and rest beeps)</span>

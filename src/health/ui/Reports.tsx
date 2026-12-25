@@ -47,8 +47,8 @@ export function Reports() {
         <Tile label="Vitamins" value={w.vitaminsDue ? `${w.vitamins}/${w.vitaminsDue}` : '—'} sub="taken" />
         {w.weight != null && <Tile label="Weight" value={`${w.weight.toFixed(1)} kg`} sub={change == null ? 'average this week' : `${change >= 0 ? '+' : '−'}${Math.abs(change).toFixed(1)} kg from the week before`} />}
       </div>
-      <DayBars key={`c${end}`} title="Calories" unit="cal" goal={p.kcal} goalLabel={p.kcal.toLocaleString('en-US')} data={w.days.map((d) => ({ date: d.date, value: d.kcal, logged: d.logged }))} />
-      <DayBars key={`p${end}`} title="Protein" unit="g" goal={p.proteinMin} goalLabel={`${p.proteinMin}+ g`} data={w.days.map((d) => ({ date: d.date, value: d.protein, logged: d.logged }))} />
+      <DayBars key={`c${end}`} title="Calories" color="var(--cal)" unit="cal" goal={p.kcal} goalLabel={p.kcal.toLocaleString('en-US')} data={w.days.map((d) => ({ date: d.date, value: d.kcal, logged: d.logged }))} />
+      <DayBars key={`p${end}`} title="Protein" color="var(--pro)" unit="g" goal={p.proteinMin} goalLabel={`${p.proteinMin}+ g`} data={w.days.map((d) => ({ date: d.date, value: d.protein, logged: d.logged }))} />
       <details className="card">
         <summary className="card-sum"><strong>Day by day</strong><span className="muted">⌄</span></summary>
         <table className="table" style={{ marginTop: 6 }}>

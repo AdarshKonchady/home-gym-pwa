@@ -29,7 +29,7 @@ function Chart({ points, unit }: { points: { at: number; v: number }[]; unit: st
   const last = points[points.length - 1]
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Estimated max from ${lo.toFixed(0)} to ${last.v.toFixed(0)} ${unit}`} style={{ width: '100%', display: 'block', marginTop: 8 }}>
-      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="#222933" />)}
+      {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="var(--line)" />)}
       <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" />
       {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.v)} r={i === points.length - 1 ? 5 : 3.5} fill="var(--accent)" />)}
       <text x={W - pad} y={14} textAnchor="end" fontSize={12} fontWeight={600} fill="var(--text)">{last.v.toFixed(1)} {unit}</text>

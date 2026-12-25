@@ -98,3 +98,7 @@ Every screen has its own URL, so the phone's back/forward buttons and swipe-back
 | Workout, its moves overview, end sheet, summary | `/workout`, `/workout/moves`, `?sheet=end`, `/workout/done` |
 
 Back from a workout leaves it running (a "Workout in progress" bar sits above the tabs). Finishing or discarding pops all workout screens off history, so back never reopens a finished workout. Scroll position, expanded program days and unsaved editor drafts survive back/forward. `vercel.json` rewrites unknown paths to `index.html` so deep links load.
+
+## Colours
+
+Every colour is a variable at the top of `src/styles.css`, light value first, dark second. Blue is the main colour, orange is calories and warnings, plum is protein, supersets and care. Don't write colours in components. The app follows the phone's light or dark setting unless one is picked under Targets or Gear (`src/lib/theme.ts`).

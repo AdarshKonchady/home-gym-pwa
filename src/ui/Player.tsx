@@ -513,7 +513,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
           const log = logged.find((l) => l.setIndex === i)
           const cur = i === step.round
           return (
-            <div key={i} className="card tight" style={{ flex: 1, textAlign: 'center', padding: '6px 4px', ...(cur ? { border: '2px solid var(--accent)', background: 'rgba(200,242,90,0.12)' } : log ? {} : { background: 'transparent', borderStyle: 'dashed' }) }}>
+            <div key={i} className="card tight" style={{ flex: 1, textAlign: 'center', padding: '6px 4px', ...(cur ? { border: '2px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' } : log ? {} : { background: 'transparent', borderStyle: 'dashed' }) }}>
               <div className="small" style={{ color: cur ? 'var(--accent)' : 'var(--muted)' }}>Set {i + 1}{cur ? ' · now' : ''}</div>
               <div style={{ fontSize: '0.9375rem', fontWeight: 600, marginTop: 2 }}>{log ? `${log.reps} ✓` : cur ? `${goal}` : '—'}</div>
             </div>
@@ -698,7 +698,7 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const nextReps = nw && nex ? (nw.kind === 'warmup' ? nw.reps : a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin) : 0
   return (
     <>
-      {a.notice && <div className="card small" role="status" style={{ borderColor: 'rgba(255,159,69,0.5)', color: 'var(--rest)' }}>{a.notice}</div>}
+      {a.notice && <div className="card small" role="status" style={{ borderColor: 'color-mix(in srgb, var(--rest) 50%, transparent)', color: 'var(--rest)' }}>{a.notice}</div>}
       {last && <LoggedSet a={a} setActive={setActive} settings={settings} />}
       <div className="ring-box">
         <div className="ring" style={{ width: 'min(15rem, 100cqw, 100cqh)', height: 'min(15rem, 100cqw, 100cqh)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
@@ -771,7 +771,7 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
           <div role="group" aria-labelledby="pain-q" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 4 }}>
             {Array.from({ length: 11 }, (_, v) => (
               <button key={v} aria-pressed={pain === v} disabled={savedOk} onClick={() => setPain(v)}
-                style={{ minHeight: 44, borderRadius: 10, fontWeight: 700, border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: pain === v ? 'rgba(200,242,90,0.12)' : v <= 3 ? 'var(--card)' : v <= 5 ? 'rgba(255,159,69,0.10)' : 'rgba(255,107,107,0.12)' }}>{v}</button>
+                style={{ minHeight: 44, borderRadius: 10, fontWeight: 700, border: pain === v ? '2px solid var(--accent)' : '1px solid var(--line)', background: pain === v ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : v <= 3 ? 'var(--card)' : v <= 5 ? 'color-mix(in srgb, var(--rest) 10%, transparent)' : 'color-mix(in srgb, var(--danger) 12%, transparent)' }}>{v}</button>
             ))}
           </div>
           {painNote && <div className="small" style={{ color: pain! <= 3 ? 'var(--accent)' : 'var(--rest)' }}>{painNote}</div>}

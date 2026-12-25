@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoDocs } from './demo'
 import { mergeGym, sameGym, stateMark, type GymBackup } from './gymMerge'
-import { addDays, applyOp, checkOp, dayOf, emptyDocs, labFlag, totals, vitaminsFor, weekStats, type Docs, type Op } from './model'
+import { addDays, applyOp, checkOp, dayOf, emptyDocs, labFlag, totals, vitaminsFor, weekStats, type Docs, type Op, topFoods } from './model'
 
 const meal = (id: string, kcal = 100, protein = 10): Op => ({ type: 'meal.add', date: '2026-03-01', meal: { id, at: '08:00', name: id, kcal, protein } })
 
@@ -63,5 +63,15 @@ describe('workout sync', () => {
     expect(mergeGym(base, newer, stateMark(base)).progress).toEqual(newer.progress)
     expect(mergeGym(newer, base, stateMark(base)).progress).toEqual(newer.progress)
     expect(mergeGym(gym([10], 1), gym([10, 20], 2), 'other').progress).toEqual([{ exerciseId: 'x', load: 2 }])
+  })
+})
+
+describe('quick add', () => {
+  it('puts the foods eaten most lately first and fills up from the list', () => {
+    const food = (id: string) => ({ id, name: id, unit: '1', kcal: 1, protein: 1 })
+    let d: Docs = { ...emptyDocs(), foods: ['a', 'b', 'c', 'd', 'e'].map(food) }
+    const eat = (date: string, name: string, id: string) => { d = applyOp(d, { type: 'meal.add', date, meal: { id, at: '08:00', name, kcal: 1, protein: 1 } }) }
+    eat('2026-01-09', 'd', '1'); eat('2026-01-10', 'd', '2'); eat('2026-01-10', 'c', '3'); eat('2025-12-01', 'e', '4')
+    expect(topFoods(d, '2026-01-10').map((f) => f.id)).toEqual(['d', 'c', 'a', 'b'])
   })
 })

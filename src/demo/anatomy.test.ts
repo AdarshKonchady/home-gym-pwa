@@ -27,7 +27,7 @@ describe('muscle shading and grips', () => {
       const plain = flat(drawDemo({ ...ex, primary: [], secondary: [] }, 0.5))
       const full = flat(drawDemo(ex, 0.5, true))
       expect(full.length).toBeGreaterThan(plain.length)
-      const ring = full.filter((e) => e.props.stroke === '#8ec5ff')
+      const ring = full.filter((e) => e.props.stroke === '#ffc933')
       const sideView = ex.demo !== 'lateral-raise' && ex.demo !== 'forearm-rotation'
       expect(ring.length).toBe(sideView && (ex.watch ?? DEMO_WATCH[ex.demo]).joint ? 1 : 0)
     })
