@@ -14,6 +14,7 @@ import { DayEditor, type EditorView } from './ui/DayEditor'
 import { IconDumbbell, IconFood, IconGear, IconMedical, IconProgram, IconProgress, IconToday } from './ui/Icons'
 import { Player } from './ui/Player'
 import { Program } from './ui/Program'
+import { SideNav } from './ui/SideNav'
 import { Progress } from './ui/Progress'
 import { AddGear, AddPlate, GearItem, SetupScreen } from './ui/Setup'
 import { MoveDetail, MoveLibrary } from './ui/Learn'
@@ -71,7 +72,7 @@ function titleFor(path: string): string {
   if (path === '/food') return 'Food'
   if (path === '/medical') return 'Medical'
   if (path === '/reports') return 'Reports'
-  if (path === '/targets') return 'Targets'
+  if (path === '/targets') return 'Settings'
   if (path === '/') return 'Workout'
   if (path === '/today/time') return 'Session length'
   if (path === '/today/moves') return "Today's moves"
@@ -94,6 +95,10 @@ function titleFor(path: string): string {
 }
 
 export default function App() {
+  return <><SideNav /><Screens /></>
+}
+
+function Screens() {
   const settings = useLiveQuery(loadSettings, [])
   const custom = useLiveQuery(async () => {
     const [ex, prog] = await db.kv.bulkGet(['customExercises', 'program'])

@@ -148,13 +148,15 @@ export function Hub({ settings }: { settings: Settings }) {
     <main className="screen">
       <div className="between">
         <div><div className="eyebrow">{longDate(date)}</div><h1>Today</h1></div>
-        <div className="row" style={{ gap: 8 }}><ThemeButton /><button className="chip" onClick={() => navigate('/targets')}>Targets</button></div>
+        <div className="row phone-only" style={{ gap: 8 }}><ThemeButton /><button className="chip" onClick={() => navigate('/targets')}>Settings</button></div>
       </div>
       <Notices />
       <Week date={date} />
+      <div className="cols"><div className="col">
       <Rings kcal={t.kcal} protein={t.protein} kcalGoal={p.kcal} proteinGoal={p.proteinMin} />
       <QuickAdd key={date} date={date} show={show} />
       <Card title="Vitamins"><Ticks date={date} /></Card>
+      </div><div className="col">
       <WorkoutCard settings={settings} />
       <WeightCard date={date} />
       {due.length > 0 && (
@@ -163,6 +165,7 @@ export function Hub({ settings }: { settings: Settings }) {
         </Card>
       )}
       {report && <Card title="Latest report" right={<More to="/reports">Reports</More>}><strong>{report.title}</strong><div className="muted">{report.summary}</div></Card>}
+      </div></div>
       {toast}
     </main>
   )

@@ -311,7 +311,7 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
   }
 
   return (
-    <main className="screen">
+    <main className="screen workout-today">
       <div>
         <div className="eyebrow">{scheduled ? dow : doneToday ? `${dow} · next workout` : `${dow} · rest day — next up`}</div>
         <div className="between" style={{ marginTop: 4 }}>

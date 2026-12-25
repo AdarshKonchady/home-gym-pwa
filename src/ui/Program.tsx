@@ -38,7 +38,7 @@ export function Program({ settings }: { settings: Settings }) {
   const low = MUSCLES.filter(([m]) => vol[m] < WEEKLY_SET_TARGET.min)
   const reached = MUSCLES.length - low.length
   return (
-    <main className="screen">
+    <main className="screen flow">
       <div>
         <div className="eyebrow">4-day upper / lower split · muscle growth</div>
         <h1>Program</h1>

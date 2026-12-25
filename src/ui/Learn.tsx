@@ -52,8 +52,8 @@ export function MoveLibrary({ settings }: { settings: Settings }) {
     .filter((e) => (words ? `${e.name} ${GUIDES[e.id]?.what ?? ''}`.toLowerCase().includes(words) : e.primary.some((m) => has.includes(m))))
     .sort((a, b) => Number(canDo(b, settings)) - Number(canDo(a, settings)))
   return (
-    <main className="screen">
-      <SubHeader title="Learn the moves" onBack={() => goBack('/')} />
+    <main className="screen library">
+      <SubHeader top title="Learn the moves" onBack={() => goBack('/')} />
       <h1 style={{ fontSize: '1.75rem' }}>What does it look like?</h1>
       <div className="small muted">Tap a move for a moving demo and steps. Moves you can do at {placeName(settings) === 'Home gym' ? 'home' : placeName(settings)} come first.</div>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, e.g. squat" aria-label="Search moves"
@@ -88,7 +88,7 @@ export function MoveDetail({ settings, id }: { settings: Settings; id: string })
   const miss = missingGear(ex, settings)
   const instead = ex.swaps.filter(hasExercise).map(exercise).filter((e) => canDo(e, settings))
   return (
-    <main className="screen">
+    <main className="screen move">
       <SubHeader title="How to do it" onBack={back} />
       <h1 style={{ fontSize: '1.625rem' }}>{ex.name}</h1>
       <div className="card" style={{ padding: 0, overflow: 'hidden', flexShrink: 0 }}><Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} /></div>

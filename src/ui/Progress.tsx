@@ -89,7 +89,7 @@ export function Progress({ settings }: { settings: Settings }) {
   }).sort((a, b) => b.best.at - a.best.at).slice(0, 5)
 
   return (
-    <main className="screen">
+    <main className="screen flow">
       <div>
         <div className="eyebrow">This week · {workouts} of 4 workouts{careDone ? ` · ${careDone} care ${careDone === 1 ? 'session' : 'sessions'}` : ''}</div>
         <h1>Progress</h1>

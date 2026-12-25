@@ -17,3 +17,5 @@ export const IconGrid = ({ size = 20 }: { size?: number }) => <svg {...base} wid
 export const IconFood = () => <svg {...base}><path d="M5 3v7a3 3 0 006 0V3M8 3v18M19 21V3c-3 1-4 4-4 8h4" /></svg>
 export const IconDumbbell = () => <svg {...base}><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12" /></svg>
 export const IconMedical = () => <svg {...base}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8v8M8 12h8" /></svg>
+export const IconSettings = () => <svg {...base}><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg>
+export const IconBook = () => <svg {...base}><path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2ZM12 6v14" /></svg>

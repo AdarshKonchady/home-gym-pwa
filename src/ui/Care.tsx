@@ -20,7 +20,7 @@ export function CareScreen({ settings }: { settings: Settings }) {
   const recent = log.filter((e) => e.dayId === 'care-triceps').slice(-5).reverse()
   const since = settings.carePhaseSince ? Math.floor((Date.now() - settings.carePhaseSince) / 86400000) : null
   return (
-    <main className="screen">
+    <main className="screen flow">
       <SubHeader title="Triceps care" onBack={back} />
       <div>
         <div className="eyebrow">For rollover shots without elbow pain</div>

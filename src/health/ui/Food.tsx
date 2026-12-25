@@ -33,7 +33,8 @@ export function Food() {
         <button className="btn icon" aria-label="Day after" disabled={date >= today} onClick={() => setDate(addDays(date, 1))}>›</button>
       </div>
       <Notices />
-      <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))', gap: 20 }}>
+      <div className="cols food-cols"><div className="col">
+      <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(9.5rem, 1fr))', gap: 20 }}>
         <Meter label="Calories" value={t.kcal} goal={p.kcal} goalText={p.kcal.toLocaleString('en-US')} unit="cal" color="var(--cal)" />
         <Meter label="Protein" value={t.protein} goal={p.proteinMin} goalText={`${p.proteinMin}–${p.proteinMax} g`} unit="g" color="var(--pro)" />
       </div>
@@ -50,9 +51,10 @@ export function Food() {
         </div>
       </Card>
 
+      </div><div className="col">
       <Card title="Your regulars" right={docs.foods.length > 0 && <button className="link-btn" onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>}>
         {loaded && docs.foods.length === 0 && <button className="btn" onClick={() => STARTER_FOODS.forEach((food) => change({ type: 'food.save', food }))}>Start with common foods</button>}
-        <div>
+        <div className="regulars">
           {docs.foods.map((f) => (
             <div key={f.id} className="food-row">
               <span style={{ minWidth: 0 }}><span style={{ display: 'block' }}>{f.name} <span className="muted small">{f.unit}</span></span><span className="small muted">{nums(f)}</span></span>
@@ -69,6 +71,7 @@ export function Food() {
           onSave={(v) => add({ name: String(v.name), kcal: Number(v.kcal), protein: Number(v.protein ?? 0) })} />
         <div className="small muted">Don’t know the numbers? Send Claude a photo of the plate or label and ask it to log the meal here. “~” marks an estimate.</div>
       </Card>
+      </div></div>
       {toast}
     </main>
   )
