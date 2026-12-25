@@ -10,7 +10,8 @@ import { ThemeButton } from '../../ui/Appearance'
 import { IconCheck } from '../../ui/Icons'
 import { addDays, dayOf, localDate, topFoods, totals, vitaminsFor, type Food } from '../model'
 import { change, finishedSince, useHealth } from '../store'
-import { Card, clock, daysUntil, fullDate, longDate, More, n0, newId, Notices, shortDay, useToast } from './parts'
+import { Card, clock, longDate, More, n0, newId, Notices, shortDay, useToast } from './parts'
+import { Reminders } from './Reminders'
 
 export function Ticks({ date }: { date: string }) {
   const { docs } = useHealth()
@@ -135,13 +136,12 @@ function WeightCard({ date }: { date: string }) {
   )
 }
 
-/** /hub — today at a glance: food, vitamins, workout, and what's coming up. */
+/** /hub — today at a glance: food, vitamins, workout and reminders. */
 export function Hub({ settings }: { settings: Settings }) {
   const { docs, loaded } = useHealth()
   const date = localDate()
   const [toast, show] = useToast()
   const p = docs.profile, t = totals(dayOf(docs, date))
-  const due = [...docs.medical.due].filter((x) => daysUntil(x.by) <= 60).sort((a, b) => a.by.localeCompare(b.by))
   const report = [...docs.reports].sort((a, b) => b.date.localeCompare(a.date))[0]
   if (!loaded) return <main className="screen" aria-busy="true"><h1>Today</h1><Notices /><div className="muted">Loading…</div></main>
   return (
@@ -154,16 +154,12 @@ export function Hub({ settings }: { settings: Settings }) {
       <Week date={date} />
       <div className="cols"><div className="col">
       <Rings kcal={t.kcal} protein={t.protein} kcalGoal={p.kcal} proteinGoal={p.proteinMin} />
+      <Reminders limit={3} show={show} />
       <QuickAdd key={date} date={date} show={show} />
       <Card title="Vitamins"><Ticks date={date} /></Card>
       </div><div className="col">
       <WorkoutCard settings={settings} />
       <WeightCard date={date} />
-      {due.length > 0 && (
-        <Card title="Coming up" right={<More to="/medical">Medical</More>}>
-          {due.map((x) => { const d = daysUntil(x.by); return <div key={x.id} className="between"><span>{x.text}</span><span className="small" style={{ flexShrink: 0, color: d < 0 ? 'var(--rest)' : 'var(--muted)' }}>{d < 0 ? 'Overdue' : d === 0 ? 'Today' : fullDate(x.by)}</span></div> })}
-        </Card>
-      )}
       {report && <Card title="Latest report" right={<More to="/reports">Reports</More>}><strong>{report.title}</strong><div className="muted">{report.summary}</div></Card>}
       </div></div>
       {toast}
