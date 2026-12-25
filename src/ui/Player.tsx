@@ -38,9 +38,10 @@ const warmLoad = (a: ActiveSession, st: WarmStep, settings: Settings) => warmLoa
 
 /** How to get the equipment to the next weight: the PowerBlock pin and micro weights, or the plates. */
 function changeSteps(c: SetupChange, ex: ReturnType<typeof exercise>, settings: Settings): string[] {
-  if (c.key === 'powerblock') return powerblockSteps(c.from, c.to)
+  if (c.key === 'powerblock' && !settings.dumbbells) return powerblockSteps(c.from, c.to)
   return [setupHint(ex.load, settings, c.to, ex)]
 }
+const keyName = (k: SetupChange['key'], s: Settings) => (k === 'powerblock' && s.dumbbells ? 'dumbbells' : KEY_NAME[k])
 const KEY_NAME: Record<SetupChange['key'], string> = { powerblock: 'PowerBlocks', bar: 'barbell', ezbar: 'EZ bar', handle: 'dumbbell handles', leg: 'leg attachment' }
 
 /** "Change the PowerBlocks" card: from and to, and what to move. */
@@ -48,7 +49,7 @@ function ChangeCard({ c, ex, settings }: { c: SetupChange; ex: ReturnType<typeof
   const fmt = (v: number) => formatLoad(ex.load, settings, v)
   return (
     <div className="card change-card">
-      <div className="small" style={{ color: 'var(--rest)', fontWeight: 600 }}>{c.from == null ? `Set up the ${KEY_NAME[c.key]}` : `Change the ${KEY_NAME[c.key]}`}</div>
+      <div className="small" style={{ color: 'var(--rest)', fontWeight: 600 }}>{c.from == null ? `Set up the ${keyName(c.key, settings)}` : `Change the ${keyName(c.key, settings)}`}</div>
       <div className="big-num" style={{ fontSize: '1.875rem', margin: '4px 0' }}>{c.from == null ? fmt(c.to) : <>{fmt(c.from)} <span className="muted">→</span> {fmt(c.to)}</>}</div>
       <ul>{changeSteps(c, ex, settings).map((t) => <li key={t}>{t}</li>)}</ul>
       {c.key === 'powerblock' && changeSteps(c, ex, settings).some((t) => /micro/i.test(t)) && <div className="small muted" style={{ marginTop: 4 }}>Both dumbbells. Micro weights are the 2.5 lb pieces inside the handle.</div>}

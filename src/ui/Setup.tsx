@@ -9,6 +9,7 @@ import { CARE_PHASES } from '../domain/program'
 import type { CustomGear, Settings } from '../domain/types'
 import { goBack, navigate } from '../lib/router'
 import { DEFAULT_TEXT_SIZE, readTextSize, saveTextSize, stepTextSize, TEXT_SIZES } from '../lib/textSize'
+import { PlacesCard } from './Places'
 import { IconBack, IconChevron, IconSound } from './Icons'
 
 const check = { width: 22, height: 22, accentColor: 'var(--accent)', flexShrink: 0 } as const
@@ -89,6 +90,8 @@ export function SetupScreen({ settings, firstRun }: { settings: Settings; firstR
         <h1 style={{ fontSize: '1.875rem' }}>{firstRun ? 'Your equipment' : 'Gear & settings'}</h1>
         <div className="eyebrow" style={{ marginTop: 4 }}>The planner only picks moves your gear supports.</div>
       </div>
+
+      {!firstRun && <PlacesCard settings={s} />}
 
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2>PowerBlock Elite EXP</h2>

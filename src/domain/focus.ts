@@ -1,3 +1,4 @@
+import { isExtraDay } from './program'
 import type { DayTemplate } from './types'
 
 /** A week plan: day of week (0 = Sunday) → day template id, or null for a rest day. */
@@ -45,7 +46,7 @@ export function swapInto(week: Week, today: number, id: string, foosball: number
  * later this week, else the next one of that kind in the rotation.
  */
 export function candidateFor(group: 'upper' | 'lower', week: Week, today: number, rotationNext: string[], tpl: (id: string) => DayTemplate): { id: string; from: number | null } {
-  const isG = (id: string | null | undefined): id is string => !!id && id !== 'arms' && tpl(id).group === group
+  const isG = (id: string | null | undefined): id is string => !!id && !isExtraDay(id) && tpl(id).group === group
   if (isG(week[today])) return { id: week[today]!, from: today }
   const d = laterThisWeek(today).find((x) => isG(week[x]))
   if (d != null) return { id: week[d]!, from: d }

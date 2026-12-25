@@ -4,6 +4,7 @@ import { exercise } from '../domain/exercises'
 import type { Settings, Slot } from '../domain/types'
 import { Demo, LOOP_MS } from '../demo/Demo'
 import { watchOf } from '../demo/anatomy'
+import { navigate } from '../lib/router'
 import { IconClose } from './Icons'
 
 export interface MoveItem {
@@ -68,6 +69,7 @@ export function MovesGrid({ title, subtitle, items, settings, onClose, focus, on
             <ul className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>
               {fx.cues.map((c) => <li key={c}>{c}</li>)}
             </ul>
+            <button className="link-btn" style={{ minHeight: 44, padding: 0 }} onClick={() => navigate(`/moves/${encodeURIComponent(fx.id)}`)}>New to this move? Step by step ›</button>
           </div>
         </div>
       )}

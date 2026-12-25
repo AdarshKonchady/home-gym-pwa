@@ -12,7 +12,7 @@ import { goBack, navigate } from '../lib/router'
 
 const PATTERNS: [Pattern, string][] = [['push', 'Push'], ['pull', 'Pull'], ['squat', 'Squat'], ['hinge', 'Hinge'], ['lunge', 'Lunge'], ['arms', 'Arms'], ['raise', 'Raise'], ['legs', 'Leg machine'], ['calves', 'Calves'], ['core', 'Core']]
 const LOADS: [LoadKind, string][] = [['powerblock', 'PowerBlocks'], ['bar', 'Straight bar'], ['ezbar', 'EZ bar'], ['handle', 'Spin-lock handles'], ['leg', 'Leg attachment'], ['bodyweight', 'Bodyweight'], ['bodyweight-plus', 'Bodyweight, weight can be added']]
-const DEMOS: DemoKey[] = ['bench-flat', 'bench-incline', 'pushup', 'pullup', 'chinup', 'ohp-seated', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'dip', 'skull-crusher', 'lateral-raise', 'goblet-squat', 'split-squat', 'rdl', 'rdl-single', 'step-up', 'reverse-lunge', 'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'leg-raise', 'tri-iso', 'kickback', 'oh-extension', 'forearm-rotation']
+const DEMOS: DemoKey[] = ['bench-flat', 'bench-incline', 'pushup', 'pullup', 'chinup', 'ohp-seated', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'dip', 'skull-crusher', 'lateral-raise', 'goblet-squat', 'split-squat', 'split-stance', 'rdl', 'rdl-single', 'step-up', 'reverse-lunge', 'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'leg-raise', 'floor-leg-raise', 'tri-iso', 'kickback', 'oh-extension', 'forearm-rotation']
 
 const muscleName = (m: Muscle) => MUSCLE_LABELS.find(([k]) => k === m)?.[1] ?? m
 

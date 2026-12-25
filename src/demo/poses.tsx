@@ -213,6 +213,19 @@ export const POSES: Record<DemoKey, (u: number) => Frame> = {
       back: [floor(278), shadow(230, 279, 160), line([140, 214], [140, 278], 8, C.steel), line([118, 278], [162, 278], 6, C.steel), rect([150, 208], 60, 14, C.eq, C.eqHi, 6)],
     }
   },
+  'split-stance': (u) => {
+    const t = lowerFirst(u)
+    const front: Pt = [270, 266], frontToe: Pt = [292, 272], rearAnkle: Pt = [176, 258]
+    const hip = lerp2([225, 182], [222, 214], t)
+    const ang = lerp(89, 84, t)
+    const sh = P(hip, ang, TORSO)
+    return {
+      j: { sh, hip, ...hangingArms(sh), knee: ik(hip, front, THIGH, SHIN, forward), ankle: front, toe: frontToe,
+        fKnee: ik(hip, rearAnkle, THIGH, SHIN, lower), fAnkle: rearAnkle, fToe: add(rearAnkle, [16, 12]) },
+      face: faceOf(ang), farOffset: [0, 0], prop: 'block-v',
+      back: [floor(278), shadow(228, 279, 160)],
+    }
+  },
   rdl: (u) => {
     const t = lowerFirst(u)
     const ankle: Pt = [246, 266], toe: Pt = [268, 272]
@@ -383,6 +396,17 @@ export const POSES: Record<DemoKey, (u: number) => Frame> = {
       face: faceOf(ang), farOffset: [-3, -2],
       back: [floor(278), shadow(240, 279, 100)],
       front: [line([hand[0], hand[1] + 6 * Math.sign(c || 1)], tip, 5, C.steel), rect(tip, plateW, 7, C.plate, C.eqHi, 2), dot(hand, 5.6, C.skinLine), dot(hand, 4.4, C.skin)],
+    }
+  },
+  'floor-leg-raise': (u) => {
+    const t = liftFirst(u)
+    const sh: Pt = [172, 262], hip = P(sh, 0, TORSO)
+    const a = lerp(6, 86, t)
+    const knee = P(hip, a, THIGH), ankle = P(knee, a, SHIN)
+    return {
+      j: { sh, hip, elbow: P(sh, -8, UARM), hand: P(P(sh, -8, UARM), 2, FARM), knee, ankle, toe: P(ankle, a + 70, 14) },
+      face: [0, 1], chest: [0, 1], farOffset: [3, -3],
+      back: [floor(276), shadow(240, 277, 230)],
     }
   },
   'leg-raise': (u) => {

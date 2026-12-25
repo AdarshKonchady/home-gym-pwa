@@ -4,6 +4,7 @@ import { db, DEFAULT_SETTINGS, loadSettings, patchSettings, requestPersistence }
 import { hasExercise, registerCustomExercises } from './domain/exercises'
 import { day, setCarePhase, setProgramOverrides, type ProgramOverrides } from './domain/program'
 import { fitToHandles, microInHandles } from './domain/setup'
+import { atPlace } from './domain/places'
 import type { Exercise, Settings } from './domain/types'
 import { fmtClock, useNow } from './lib/device'
 import { historyIdx, match, navigate, useLocation } from './lib/router'
@@ -15,6 +16,8 @@ import { Player } from './ui/Player'
 import { Program } from './ui/Program'
 import { Progress } from './ui/Progress'
 import { AddGear, AddPlate, GearItem, SetupScreen } from './ui/Setup'
+import { MoveDetail, MoveLibrary } from './ui/Learn'
+import { PlaceEditor } from './ui/Places'
 import { CareScreen, TrainingDays } from './ui/Care'
 import { TimePicker } from './ui/TimePicker'
 import { Today } from './ui/Today'
@@ -56,6 +59,9 @@ function titleFor(path: string): string {
   if (path === '/care') return 'Triceps care'
   if (path === '/gear/plates/new') return 'Add plates'
   if (path === '/gear/add') return 'Add equipment'
+  if (path.startsWith('/gear/place/')) return 'Gym'
+  if (path === '/moves') return 'Learn the moves'
+  if (path.startsWith('/moves/')) return 'How to do it'
   if (path.startsWith('/gear/item/')) return 'Equipment'
   if (path === '/progress') return 'Progress'
   if (path === '/gear' || path === '/setup') return 'Gear'
@@ -109,7 +115,9 @@ export default function App() {
   // user edits are module-level registries read by the domain layer; refresh them before rendering
   registerCustomExercises(custom.exercises)
   setProgramOverrides(custom.program, hasExercise)
-  const s: Settings = settings ?? DEFAULT_SETTINGS
+  // `home` is what's saved and what the Gear screens edit; `s` is the gear where the user trains now
+  const home: Settings = settings ?? DEFAULT_SETTINGS
+  const s: Settings = atPlace(home)
   setCarePhase(s.carePhase)
 
   const startWorkout = (a: ActiveSession) => {
@@ -119,12 +127,19 @@ export default function App() {
 
   // gear sub-screens: reachable from first-run setup and from the Gear tab
   const gearItem = match('/gear/item/:id', path)
-  if (path === '/gear/plates/new') return <div className="app"><AddPlate settings={s} /></div>
-  if (path === '/gear/add') return <div className="app"><AddGear settings={s} /></div>
-  if (gearItem) return <div className="app"><GearItem key={gearItem.id} settings={s} id={gearItem.id} /></div>
+  if (path === '/gear/plates/new') return <div className="app"><AddPlate settings={home} /></div>
+  if (path === '/gear/add') return <div className="app"><AddGear settings={home} /></div>
+  if (gearItem) return <div className="app"><GearItem key={gearItem.id} settings={home} id={gearItem.id} /></div>
+  const place = match('/gear/place/:id', path)
+  if (place) return <div className="app"><PlaceEditor key={place.id} settings={home} id={place.id} /></div>
 
-  if (!s.setupDone) return <div className="app"><SetupScreen settings={s} firstRun /></div>
+  if (!s.setupDone) return <div className="app"><SetupScreen settings={home} firstRun /></div>
   if (path === '/setup') return <Redirect to="/" />
+
+  // ---- how to do each move (also opened from the middle of a workout)
+  if (path === '/moves') return <div className="app"><MoveLibrary settings={s} /></div>
+  const move = match('/moves/:id', path)
+  if (move) return <div className="app"><MoveDetail key={move.id} settings={s} id={move.id} /></div>
 
   // ---- workout
   if (path.startsWith('/workout')) {
@@ -157,7 +172,7 @@ export default function App() {
   if (path === '/') screen = <Today settings={s} active={active} onStart={startWorkout} view="list" sheet={query.get('sheet')} />
   else if (path === '/program') screen = <Program settings={s} />
   else if (path === '/progress') screen = <Progress settings={s} />
-  else screen = <SetupScreen settings={s} />
+  else screen = <SetupScreen settings={home} />
 
   return (
     <div className="app">

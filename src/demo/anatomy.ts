@@ -4,9 +4,9 @@ import type { DemoKey, Exercise, Grip, Muscle, Watch } from '../domain/types'
 export const DEMO_GRIP: Record<DemoKey, Grip | null> = {
   'bench-flat': 'down', 'bench-incline': 'down', pushup: 'down', pullup: 'down', chinup: 'up', 'ohp-seated': 'down',
   'row-one-arm': 'neutral', 'row-chest-supported': 'neutral', 'curl-ez': 'up', 'curl-incline': 'up', dip: 'neutral',
-  'skull-crusher': 'down', 'lateral-raise': null, 'goblet-squat': 'neutral', 'split-squat': 'neutral', rdl: 'neutral',
+  'skull-crusher': 'down', 'lateral-raise': null, 'goblet-squat': 'neutral', 'split-squat': 'neutral', 'split-stance': 'neutral', rdl: 'neutral',
   'rdl-single': 'neutral', 'step-up': 'neutral', 'reverse-lunge': 'neutral', 'leg-curl': 'neutral', 'leg-extension': 'neutral',
-  'calf-raise': 'neutral', 'knee-raise': 'neutral', 'leg-raise': 'down', 'tri-iso': 'down', kickback: 'neutral',
+  'calf-raise': 'neutral', 'knee-raise': 'neutral', 'leg-raise': 'down', 'floor-leg-raise': 'down', 'tri-iso': 'down', kickback: 'neutral',
   'oh-extension': 'neutral', 'forearm-rotation': null,
 }
 
@@ -27,6 +27,7 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
   'lateral-raise': { joint: null, cue: 'Soft elbows, lead with them to shoulder height' },
   'goblet-squat': { joint: 'knee', cue: 'Knees track over your toes' },
   'split-squat': { joint: 'knee', cue: 'Front knee tracks over the toes' },
+  'split-stance': { joint: 'knee', cue: 'Front knee tracks over the toes' },
   rdl: { joint: 'hip', cue: 'Hips go back, back stays flat' },
   'rdl-single': { joint: 'hip', cue: 'Hips stay level, back stays flat' },
   'step-up': { joint: 'knee', cue: 'Knee tracks over the toes' },
@@ -36,6 +37,7 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
   'calf-raise': { joint: 'ankle', cue: 'Full stretch at the bottom, pause at the top' },
   'knee-raise': { joint: 'hip', cue: 'No swinging; curl the hips up' },
   'leg-raise': { joint: 'hip', cue: 'No swinging; curl the hips up' },
+  'floor-leg-raise': { joint: 'hip', cue: 'Lower back stays pressed into the floor' },
   'tri-iso': { joint: 'elbow', cue: 'Elbow tucked in at 90°' },
   kickback: { joint: 'elbow', cue: 'Upper arm stays still by your side' },
   'oh-extension': { joint: 'elbow', cue: 'Elbows point up and stay put' },
@@ -43,7 +45,7 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
 }
 
 const LIFT_FIRST = new Set<DemoKey>(['pullup', 'chinup', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'step-up',
-  'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'kickback', 'leg-raise', 'lateral-raise'])
+  'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'kickback', 'leg-raise', 'floor-leg-raise', 'lateral-raise'])
 
 export const tempoOf = (d: DemoKey): 'lift' | 'lower' | 'hold' => (d === 'tri-iso' ? 'hold' : LIFT_FIRST.has(d) ? 'lift' : 'lower')
 

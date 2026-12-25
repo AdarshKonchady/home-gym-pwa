@@ -246,6 +246,17 @@ export const POSES = {
           R: { ankle: v(-1.2, 4.3 + 0.55, -6.6), pole: v(0, -1, 0.35), foot: { front: v(0, -0.45, -1), up: v(0, -1, 0.45) } } } }
     },
   },
+  'split-stance': {
+    kit: [], prop: 'db', view: { az: 76, el: 10 },
+    pose(u) {
+      const t = lowerFirst(u)
+      const root = v(0, lerp(8.55, 5.7, t), -1.4)
+      const F = Fr(v(0, 1, 0.08), v(0, -0.08, 1))
+      return { root, hips: F, torso: F, arms: hangArms(root, F),
+        legs: { L: { ankle: v(1.15, ANK, 1.4), pole: v(0.1, 0, 1), foot: flatFoot('L') },
+          R: { ankle: v(-1.15, 1.25, -5.4), pole: v(0, -1, 0.5), foot: { front: v(0, -0.65, 0.75), up: v(0, 0.75, 0.65) } } } }
+    },
+  },
   rdl: {
     kit: (h) => (h.variant === 'thrust' ? [{ type: 'bench', top: 4.3, z: -4.6, across: true, length: 9 }] : []), prop: 'db', view: { az: 76, el: 10 },
     pose(u, h) {
@@ -374,6 +385,16 @@ export const POSES = {
       return { root, hips, torso: F,
         arms: both((s) => ({ hand: v(X[s] * 2.9, 21.85, 0), pole: v(X[s], 0, 0.15), palm: v(0, 0, 1) })),
         legs: both((s) => ({ ankle: hipJ(root, hips, s).add(yz(a).multiplyScalar(8.5)), pole: yz(a + 90), foot: { front: yz(a + 50), up: yz(a + 140) } })) }
+    },
+  },
+  'floor-leg-raise': {
+    kit: [], prop: null, view: { az: 72, el: 16 },
+    pose(u) {
+      const t = liftFirst(u), root = v(0, 1.0, 0)
+      const a = lerp(5, 84, t) // leg angle above the floor
+      return { root, hips: supine, torso: supine,
+        arms: both((s) => ({ hand: shoulder(root, supine, s).add(v(X[s] * 1.3, -1.35, 5.3)), pole: v(X[s] * 1, 0.1, 0), palm: v(0, -1, 0) })),
+        legs: both((s) => ({ ankle: hipJ(root, supine, s).add(yz(a).multiplyScalar(8.5)), pole: yz(a + 90), foot: { front: yz(a + 60), up: yz(a + 150) } })) }
     },
   },
   'tri-iso': {
@@ -518,7 +539,7 @@ function wristCurl(u, h) {
  * What the figure holds for an exercise: { prop, mode: 'pair' | 'bar' | 'goblet', hands, grip, variant }.
  * Exercise ids that share an animation but move differently pick a variant.
  */
-const VARIANT = { 'bb-row': 'barbell', 'bb-hip-thrust': 'thrust', 'bb-squat': 'back', 'rear-delt-fly': 'fly', 'sl-calf-raise': 'single',
+const VARIANT = { 'bb-row': 'barbell', 'db-bent-row': 'barbell', 'bb-hip-thrust': 'thrust', 'bb-squat': 'back', 'rear-delt-fly': 'fly', 'sl-calf-raise': 'single',
   'close-grip-pushup': 'close', 'wrist-curl': 'wrist', 'reverse-wrist-curl': 'wrist', 'wrist-circles': 'circles' }
 const LOAD_PROP = { powerblock: 'db', ezbar: 'ez', bar: 'bar', handle: 'handle' }
 export function holdFor(key, ex = {}) {

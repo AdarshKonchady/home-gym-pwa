@@ -29,8 +29,24 @@ export const ARMS_DAY: DayTemplate = { id: 'arms', name: 'Arms & shoulders', gro
   slots: [s('hammer-curl', 3, 10, 15, 60), s('incline-curl', 3, 10, 15, 60), s('lateral-raise', 3, 12, 20, 45), s('oh-tri-ext', 3, 12, 15, 60)],
   extras: [s('rear-delt-fly', 2, 12, 20, 45)] }
 
-/** Sessions outside the four-day rotation: care work and the arms extra. */
-export const isExtraDay = (id: string) => id === 'arms' || id.startsWith('care-')
+/**
+ * Three short days for bigger arms with legs in every session. They sit beside the four-day split:
+ * pick one from Today, and the Upper/Lower rotation stays where it was.
+ */
+export const ARMS_LEGS_DAYS: DayTemplate[] = [
+  { id: 'al-a', name: 'Arms + legs A', group: 'upper', bias: 'squat, press, arms',
+    slots: [s('goblet-squat', 3, 8, 12, 90), s('db-bench', 3, 8, 12, 90), s('ez-curl', 3, 8, 12, 60), s('oh-tri-ext', 3, 10, 15, 60)], extras: [] },
+  { id: 'al-b', name: 'Arms + legs B', group: 'upper', bias: 'hinge, row, arms',
+    slots: [s('db-rdl', 3, 8, 12, 90), s('db-row', 3, 8, 12, 90), s('hammer-curl', 3, 8, 12, 60), s('close-grip-pushup', 3, 8, 15, 60)], extras: [] },
+  { id: 'al-c', name: 'Arms + legs C', group: 'upper', bias: 'split squat, pull, arms',
+    slots: [s('split-squat-floor', 3, 8, 12, 90), s('chinup', 3, 3, 8, 90), s('incline-curl', 3, 8, 12, 60), s('skull-crusher', 3, 10, 15, 60)], extras: [] },
+]
+export const isArmsLegs = (id: string) => id.startsWith('al-')
+/** The arms + legs day after the last one done (A to start). */
+export const nextArmsLegs = (last?: string) => ARMS_LEGS_DAYS[(ARMS_LEGS_DAYS.findIndex((d) => d.id === last) + 1) % ARMS_LEGS_DAYS.length].id
+
+/** Sessions outside the four-day rotation: care work, the arms extra and the arms + legs days. */
+export const isExtraDay = (id: string) => id === 'arms' || isArmsLegs(id) || id.startsWith('care-')
 
 /** On a foosball night the arms session keeps the triceps light and fast. */
 export function armsForGameNight(t: DayTemplate): DayTemplate {
@@ -162,7 +178,7 @@ export function setProgramOverrides(o: ProgramOverrides | undefined, exists: (id
 }
 
 export function baseDay(id: string): DayTemplate {
-  const d = BASE_DAYS.find((x) => x.id === id) ?? (id === ARMS_DAY.id ? ARMS_DAY : undefined) ?? careDays().find((x) => x.id === id)
+  const d = BASE_DAYS.find((x) => x.id === id) ?? (id === ARMS_DAY.id ? ARMS_DAY : undefined) ?? ARMS_LEGS_DAYS.find((x) => x.id === id) ?? careDays().find((x) => x.id === id)
   if (!d) throw new Error(`Unknown day ${id}`)
   return d
 }
