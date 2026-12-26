@@ -20,6 +20,7 @@ Add an apartment, hotel or work gym on the **Gear** tab (dumbbell rack, bench, p
 - **Learn the moves**: every exercise has a moving demo, a one-line plain explanation, steps, the usual mistake and an easier version. Tap any exercise on Today, or open it from the Program tab.
 - **Arms + legs days**: three ~30-minute sessions (A, B, C) with biceps, triceps and legs every time. They sit beside the four-day split and don't move its rotation on.
 
+- **Legs levels**: Easy (body weight, nothing to hold), Medium (light dumbbells) and Hard (the full program). The app suggests moving up after two strong legs workouts in a row, or down after one that was too much. The weaker leg can go first.
 - **4-day upper/lower split** for hypertrophy (Upper A, Lower A, Upper B, Lower B), rotating automatically.
 - **Session length from 20 to 120 min.** The planner refits the day: main lifts keep ≥ 3 sets and ≥ 2:00 rest; isolation sets are trimmed first, then opposing lifts become supersets, then work moves to the next day of the same type. Long sessions add a useful extra, then longer rest, and report spare time instead of adding junk volume.
 - **Progressive overload engine** (double progression): reps climb inside the range; when every set hits the top with ≥ 1 rep in reserve, load goes up one real step (PowerBlock +2.5 lb, bars +5 kg after two top sessions in a row). Two stalled sessions drop the load ~10%. At the equipment cap the rep ceiling stretches instead.

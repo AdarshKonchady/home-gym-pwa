@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSyncExternalStore } from 'react'
 import { db } from '../db'
-import { applyCare, armsForGameNight, day, DAYS, isCareDay, isExtraDay, plannedDay, ROTATION, scheduleWeek, WEEK_LABELS } from '../domain/program'
+import { applyCare, armsForGameNight, day, DAYS, isCareDay, isEdited, isExtraDay, isLegsDay, plannedDay, ROTATION, scheduleWeek, WEEK_LABELS } from '../domain/program'
 import { swapInto, swappedDays, type SwapResult, type Week } from '../domain/focus'
 import { applyCycle, cycleInfo, mondayOf } from '../domain/cycle'
-import { fitSession, treadmillWalkSec } from '../domain/timefit'
+import { fitSession, naturalMinutes, treadmillWalkSec } from '../domain/timefit'
 import { hasGear } from '../domain/equipment'
 import type { CycleInfo, SessionPlan, Settings, Slot } from '../domain/types'
 
@@ -155,13 +155,18 @@ export function usePlan(dayId: string, minutes: number, settings: Settings): Ses
   // lifts cut short on a main day wait for the next main day, not an extra session
   const carried = isExtraDay(dayId) ? [] : carry
   const ctx = useCycle()
-  const cycle = ctx?.cycle ?? cycleInfo(null, Date.now())
+  const level = isLegsDay(dayId) && !isEdited(dayId) ? settings.legLevel : undefined
+  const learning = level === 'easy' || level === 'medium'
+  const week = ctx?.cycle ?? cycleInfo(null, Date.now())
+  // while learning the moves, sets don't ramp up by the calendar; moving up a level does that
+  const cycle = learning ? { ...week, rampLevel: 0 } : week
   const planned = plannedDay(dayId, settings)
   const base = dayId === 'arms' && settings.foosballDays.includes(new Date().getDay()) ? armsForGameNight(planned) : planned
   const t = applyCycle(base, cycle, new Set(ctx?.stalled ?? []))
-  const plan = fitSession(t, minutes, cycle.deload ? [] : carried)
+  // the easier levels keep their own rests, and lifts left over from the full program wait
+  const plan = learning ? fitSession(t, Math.min(minutes, naturalMinutes(t))) : fitSession(t, minutes, cycle.deload ? [] : carried)
   const walkSec = hasGear(settings, 'treadmill') && !isCareDay(dayId) ? treadmillWalkSec(plan.warmupSec) : 0
-  return { ...plan, ...(walkSec ? { walkSec } : {}), cycle }
+  return { ...plan, ...(walkSec ? { walkSec } : {}), ...(level ? { level } : {}), targetMinutes: minutes, cycle }
 }
 
 export type FitTag = 'Kept' | 'Trimmed' | 'Superset' | 'Moved' | 'Added' | 'Longer rest' | 'Two legs'

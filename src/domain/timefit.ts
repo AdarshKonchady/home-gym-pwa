@@ -310,6 +310,9 @@ export function planSets(p: SessionPlan): number {
   return p.blocks.reduce((t, b) => t + b.sets * b.items.length, 0)
 }
 
+/** Minutes the day takes as written: nothing paired, trimmed or padded. */
+export const naturalMinutes = (t: DayTemplate) => Math.ceil(draftSec(fullDraft(t)) / 60)
+
 export function shortestMinutes(t: DayTemplate): number {
   const downs = [...reductions(fullDraft(t), mainLifts(t))]
   return Math.ceil(draftSec(downs[downs.length - 1] ?? fullDraft(t)) / 60)

@@ -6,7 +6,7 @@ export const DEMO_GRIP: Record<DemoKey, Grip | null> = {
   'row-one-arm': 'neutral', 'row-chest-supported': 'neutral', 'curl-ez': 'up', 'curl-incline': 'up', dip: 'neutral',
   'skull-crusher': 'down', 'lateral-raise': null, 'goblet-squat': 'neutral', 'split-squat': 'neutral', 'split-stance': 'neutral', rdl: 'neutral',
   'rdl-single': 'neutral', 'step-up': 'neutral', 'reverse-lunge': 'neutral', 'leg-curl': 'neutral', 'leg-extension': 'neutral',
-  'calf-raise': 'neutral', 'knee-raise': 'neutral', 'leg-raise': 'down', 'floor-leg-raise': 'down', 'tri-iso': 'down', kickback: 'neutral',
+  'calf-raise': 'neutral', 'knee-raise': 'neutral', 'leg-raise': 'down', 'floor-leg-raise': 'down', 'sit-stand': 'neutral', 'glute-bridge': 'down', 'dead-bug': 'neutral', 'tri-iso': 'down', kickback: 'neutral',
   'oh-extension': 'neutral', 'forearm-rotation': null,
 }
 
@@ -38,6 +38,9 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
   'knee-raise': { joint: 'hip', cue: 'No swinging; curl the hips up' },
   'leg-raise': { joint: 'hip', cue: 'No swinging; curl the hips up' },
   'floor-leg-raise': { joint: 'hip', cue: 'Lower back stays pressed into the floor' },
+  'sit-stand': { joint: 'knee', cue: 'Knees track over your toes' },
+  'glute-bridge': { joint: 'hip', cue: 'Stop when knees, hips and shoulders line up' },
+  'dead-bug': { joint: 'hip', cue: 'Lower back stays pressed into the floor' },
   'tri-iso': { joint: 'elbow', cue: 'Elbow tucked in at 90°' },
   kickback: { joint: 'elbow', cue: 'Upper arm stays still by your side' },
   'oh-extension': { joint: 'elbow', cue: 'Elbows point up and stay put' },
@@ -45,7 +48,7 @@ export const DEMO_WATCH: Record<DemoKey, Watch> = {
 }
 
 const LIFT_FIRST = new Set<DemoKey>(['pullup', 'chinup', 'row-one-arm', 'row-chest-supported', 'curl-ez', 'curl-incline', 'step-up',
-  'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'kickback', 'leg-raise', 'floor-leg-raise', 'lateral-raise'])
+  'leg-curl', 'leg-extension', 'calf-raise', 'knee-raise', 'kickback', 'leg-raise', 'floor-leg-raise', 'lateral-raise', 'glute-bridge'])
 
 export const tempoOf = (d: DemoKey): 'lift' | 'lower' | 'hold' => (d === 'tri-iso' ? 'hold' : LIFT_FIRST.has(d) ? 'lift' : 'lower')
 
@@ -67,7 +70,10 @@ export function shades(ex: Pick<Exercise, 'primary' | 'secondary'>): Partial<Rec
   return out
 }
 
-export const gripOf = (ex: Pick<Exercise, 'demo' | 'grip'>): Grip | null => ex.grip ?? DEMO_GRIP[ex.demo]
+/** Leg and floor moves done with empty hands have no grip to show. */
+const HANDS_FREE = new Set<DemoKey>(['sit-stand', 'glute-bridge', 'dead-bug', 'goblet-squat', 'split-stance', 'calf-raise'])
+export const gripOf = (ex: Pick<Exercise, 'demo' | 'grip'> & { load?: Exercise['load'] }): Grip | null =>
+  ex.grip ?? (ex.load === 'bodyweight' && HANDS_FREE.has(ex.demo) ? null : DEMO_GRIP[ex.demo])
 export const watchOf = (ex: Pick<Exercise, 'demo' | 'watch'>): Watch => ex.watch ?? DEMO_WATCH[ex.demo]
 
 export const GRIP_LABEL: Record<Grip, string> = { up: 'Palms up', down: 'Palms down', neutral: 'Thumbs up' }

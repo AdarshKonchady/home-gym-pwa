@@ -397,6 +397,42 @@ export const POSES = {
         legs: both((s) => ({ ankle: hipJ(root, supine, s).add(yz(a).multiplyScalar(8.5)), pole: yz(a + 90), foot: { front: yz(a + 60), up: yz(a + 150) } })) }
     },
   },
+  'sit-stand': {
+    kit: [{ type: 'bench', top: 4.3, z: -4.4, across: true, length: 9 }], prop: null, view: { az: 60, el: 9 },
+    pose(u) {
+      const k = lowerFirst(u)
+      const root = lv(v(0, 9.15, -0.1), v(0, 5.35, -3.0), k)
+      const F = Fr(v(0, 1, lerp(0.02, 0.5, k)), v(0, lerp(-0.02, -0.5, k), 1))
+      const hips = Fr(v(0, 1, lerp(0, 0.5, k)), v(0, lerp(0, -0.5, k), 1))
+      return { root, hips, torso: F, legs: squatLegs(root),
+        arms: both((s) => ({ hand: shoulder(root, F, s).add(v(X[s] * -1.1, lerp(-3.6, -0.9, k), lerp(2.6, 4.4, k))), pole: v(X[s] * 0.5, -1, 0), palm: PALM_IN[s] })) }
+    },
+  },
+  'glute-bridge': {
+    kit: [], prop: null, view: { az: 72, el: 14 },
+    pose(u) {
+      const t = liftFirst(u)
+      const a = deg(lerp(0, 27, t)) // hips swing up around the shoulders
+      const F = Fr(v(0, -Math.sin(a), -Math.cos(a)), v(0, Math.cos(a), -Math.sin(a)))
+      const root = rootAtShoulders(v(0, 1.75, -4.55), F).add(v(0, 0.06, 0))
+      return { root, hips: F, torso: F,
+        arms: both((s) => ({ hand: v(X[s] * 3.3, 0.45, 0.6), pole: v(X[s] * 1, 0.1, 0), palm: v(0, -1, 0) })),
+        legs: both((s) => ({ ankle: v(X[s] * 1.25, ANK, 5.0), pole: v(X[s] * 0.1, 1, 0.3), foot: flatFoot(s) })) }
+    },
+  },
+  'dead-bug': {
+    kit: [], prop: null, view: { az: 64, el: 16 },
+    pose(u) {
+      const t = lowerFirst(u), root = v(0, 1.0, 0)
+      const leg = (s, k) => {
+        const a = lerp(92, 16, k), b = lerp(2, 12, k)
+        const kn = hipJ(root, supine, s).add(yz(a).multiplyScalar(4.25))
+        return { ankle: kn.add(yz(b).multiplyScalar(4.3)), pole: yz(a - 40), foot: { front: yz(b + 65), up: yz(b + 155) } }
+      }
+      const arm = (s, k) => ({ hand: shoulder(root, supine, s).add(yz(lerp(90, 168, k)).multiplyScalar(5.6)), pole: v(X[s], 0, 0.2), palm: PALM_IN[s] })
+      return { root, hips: supine, torso: supine, arms: { L: arm('L', 0), R: arm('R', t) }, legs: { L: leg('L', t), R: leg('R', 0) } }
+    },
+  },
   'tri-iso': {
     kit: [{ type: 'tower', z: -7.2, dip: 9.6, bar: 22 }], prop: null, view: { az: 52, el: 10 },
     pose(u) {

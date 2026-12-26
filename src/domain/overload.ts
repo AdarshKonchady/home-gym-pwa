@@ -4,7 +4,7 @@ import type { CarePhase, Exercise, ProgressState, Settings, SetLog, Slot } from 
 
 export function initialState(slot: Slot, settings: Settings): ProgressState {
   const ex = exercise(slot.exerciseId)
-  const start = Math.min(ex.startLoad, maxLoad(ex.load, settings))
+  const start = Math.min(slot.startLoad ?? ex.startLoad, maxLoad(ex.load, settings))
   return {
     exerciseId: slot.exerciseId, load: start, repGoal: Array(slot.sets).fill(slot.repMin),
     stallCount: 0, topStreak: 0, lastTotalReps: 0, resets: 0,
