@@ -1,6 +1,7 @@
 import { canDo, swapFits } from './equipment'
 import { exercise, hasExercise } from './exercises'
-import type { CarePhase, DayTemplate, Settings, Slot } from './types'
+import { levelDay } from './levels'
+import type { CarePhase, DayTemplate, LegLevel, Settings, Slot } from './types'
 
 const s = (exerciseId: string, sets: number, repMin: number, repMax: number, restSec: number): Slot =>
   ({ exerciseId, sets, repMin, repMax, restSec })
@@ -177,10 +178,16 @@ export function setProgramOverrides(o: ProgramOverrides | undefined, exists: (id
   }
 }
 
+let legLevel: LegLevel = 'hard'
+/** Legs days follow the user's level; set from settings before rendering. */
+export function setLegLevel(l: LegLevel) { legLevel = l }
+export const isLegsDay = (id: string) => id === 'lower-a' || id === 'lower-b'
+
 export function baseDay(id: string): DayTemplate {
   const d = BASE_DAYS.find((x) => x.id === id) ?? (id === ARMS_DAY.id ? ARMS_DAY : undefined) ?? ARMS_LEGS_DAYS.find((x) => x.id === id) ?? careDays().find((x) => x.id === id)
   if (!d) throw new Error(`Unknown day ${id}`)
-  return d
+  const easier = levelDay(id, legLevel)
+  return easier ? { ...d, ...easier, extras: [] } : d
 }
 
 export function isEdited(id: string): boolean {

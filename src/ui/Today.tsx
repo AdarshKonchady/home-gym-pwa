@@ -6,7 +6,7 @@ import { cycleLabel } from '../domain/cycle'
 import { formatLoad } from '../domain/equipment'
 import { exercise } from '../domain/exercises'
 import { initialState, onGrid } from '../domain/overload'
-import { ARMS_LEGS_DAYS, CARE_PHASES, day, isArmsLegs, isExtraDay, nextArmsLegs, ROTATION, tricepsLoad, WEEK_LABELS } from '../domain/program'
+import { ARMS_LEGS_DAYS, CARE_PHASES, day, isArmsLegs, isExtraDay, isLegsDay, nextArmsLegs, ROTATION, tricepsLoad, WEEK_LABELS } from '../domain/program'
 import { candidateFor, laterThisWeek, rotationFrom } from '../domain/focus'
 import { fitSession } from '../domain/timefit'
 import { planSets } from '../domain/timefit'
@@ -16,6 +16,7 @@ import { Demo } from '../demo/Demo'
 import { fmtClock, unlockAudio } from '../lib/device'
 import { applyMorningCheck, carePhaseSuggestion, painLog, pendingMorningCheck, startSession, type ActiveSession } from '../session'
 import { IconChevron, IconClock, IconGrid, IconPlay, IconUp } from './Icons'
+import { LegLevelCard } from './LegLevels'
 import { movePath } from './Learn'
 import { MovesGrid } from './MovesGrid'
 import { PlaceChip, PlaceSheet } from './Places'
@@ -302,6 +303,13 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
     onStart(await startSession(plan, settings))
   }
 
+  const names = (xs: string[]) => xs.map((id) => exercise(id).name.split(' (')[0]).join(', ')
+  const notes = [
+    scheduled && !doneToday && plan.walkSec ? `Starts with a ${Math.round(plan.walkSec / 60)}-minute brisk walk on the treadmill, inside the warm-up time.` : '',
+    plan.swapped?.length ? `To fit ${plan.targetMinutes} minutes, ${plan.swapped.map((x) => `${exercise(x.from).name} is ${exercise(x.to).name}`).join(' and ')} today. Two legs at once takes half the time.` : '',
+    plan.deferred.length ? `Short on time: ${names(plan.deferred.map((x) => x.exerciseId))} ${plan.deferred.length === 1 ? 'comes' : 'come'} first in your next ${t.group === 'upper' ? 'upper' : 'legs'} workout, so every lift gets its turn.` : '',
+  ].filter(Boolean)
+
   if (view === 'moves') {
     return (
       <MovesGrid title={`${t.name} moves`} subtitle={`${plan.blocks.reduce((n, b) => n + b.items.length, 0)} exercises · tap one to see it larger`} settings={settings} onClose={() => goBack('/')}
@@ -328,7 +336,7 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
       </div>
       {!active && <PlaceChip settings={settings} />}
       {!active && !doneToday && <FocusSwitch settings={settings} info={info} />}
-      {!active && !doneToday && <ArmsLegsButton settings={settings} info={info} />}
+      {!active && isLegsDay(dayId) && <LegLevelCard dayId={dayId} settings={settings} />}
       {!active && <UndoBar />}
       <BackupNudge />
       {careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
@@ -350,18 +358,12 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
       {!scheduled && !doneToday && !active && hasGear(settings, 'treadmill') && (
         <div className="card small muted">Rest day: an easy 20–30 minute walk on the treadmill helps recovery if you feel like it. Keep the pace easy enough to talk.</div>
       )}
-      {scheduled && !doneToday && plan.walkSec ? (
-        <div className="card small muted">Starts with a {Math.round(plan.walkSec / 60)}-minute brisk walk on the treadmill, inside the warm-up time.</div>
-      ) : null}
-      {plan.swapped?.length ? (
-        <div className="card small muted">To fit {plan.targetMinutes} minutes, {plan.swapped.map((x) => `${exercise(x.from).name} is ${exercise(x.to).name}`).join(' and ')} today. Two legs at once takes half the time.</div>
-      ) : null}
-      {plan.deferred.length > 0 && (
-        <div className="card dashed small muted">Short on time: {plan.deferred.map((s) => exercise(s.exerciseId).name.split(' (')[0]).join(', ')} {plan.deferred.length === 1 ? 'comes' : 'come'} first in your next {t.group === 'upper' ? 'upper' : 'legs'} workout, so every lift gets its turn.</div>
-      )}
+      {notes.length > 0 && <div className="card small muted" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{notes.map((n) => <div key={n}>{n}</div>)}</div>}
 
-      <button className="btn" onClick={() => navigate('/today/moves')}><IconGrid size={18} /> See all moves</button>
-      <button className="link-btn" onClick={() => navigate('/moves')}>New to these names? Learn the moves ›</button>
+      <div className="row two-btns">
+        <button className="btn" onClick={() => navigate('/today/moves')}><IconGrid size={18} /> See all moves</button>
+        <button className="btn" onClick={() => navigate('/moves')}>Learn the moves</button>
+      </div>
 
       <div className="scroll">
         {plan.blocks.map((b, i) =>
@@ -377,7 +379,8 @@ function TodayFor({ info, settings, active, onStart, view, focus, sheet }: Today
         )}
       </div>
 
-      <button className="btn primary" onClick={start} disabled={starting}><IconPlay /> {active ? 'Resume workout' : 'Start workout'}</button>
+      {!active && !doneToday && <ArmsLegsButton settings={settings} info={info} />}
+      <button className="btn primary start-btn" onClick={start} disabled={starting}><IconPlay /> {active ? 'Resume workout' : 'Start workout'}</button>
       {settings.care && !careFirst && <CareCard settings={settings} onStart={onStart} active={active} />}
       {sheet === 'place' && !active && <PlaceSheet settings={settings} />}
       {sheet === 'focus' && !active && <FocusSheet settings={settings} info={info} active={active} onStart={onStart} />}

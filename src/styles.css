@@ -63,22 +63,40 @@ a { color: var(--accent); }
 
 .app { max-width: 480px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
 .screen { flex: 1; display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 20px 16px; gap: 12px; }
-/* Workout screens fit one phone screen: the picture or timer gives up room, and only a very small screen scrolls */
-.screen.player { height: 100dvh; overflow-y: auto; }
-.demo.fill { flex: 1 1 0; min-height: 5.5rem; container-type: size; max-height: calc(min(100vw - 40px, 440px) * 2 / 3 + 3.5rem); display: flex; flex-direction: column; }
-.demo.fill > .fig3 { flex: 1 1 0; min-height: 0; }
-.demo.fill > .fig3 > svg { height: 100%; }
+/* Workout screens: the exercise picture takes all the room the controls leave, edge to edge on a phone.
+   Sideways and on wide screens the picture sits on the left with the controls beside it. */
+.screen.player { flex: none; height: 100dvh; overflow-y: auto; padding-bottom: 0; }
+.wk { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(200px, 1fr) auto; grid-template-areas: 'top' 'media' 'side'; gap: 10px; }
+.wk:not(:has(.wk-top)) { grid-template-rows: minmax(200px, 1fr) auto; grid-template-areas: 'media' 'side'; }
+.wk:has(.wk-media.short) { grid-template-rows: minmax(140px, 1fr) auto; }
+.wk:not(:has(.wk-media)) { grid-template-rows: auto 1fr; grid-template-areas: 'top' 'side'; }
+.wk-top { grid-area: top; display: flex; flex-direction: column; gap: 8px; }
+.wk-media { grid-area: media; position: relative; display: flex; flex-direction: column; min-height: 0; margin: 0 -20px; background: linear-gradient(#5d749f, #34456a); overflow: hidden; }
+.wk-media > .fig3 { flex: 1 1 0; min-height: 0; }
+.wk-media > .fig3 > svg { position: absolute; inset: 0; height: 100%; }
+.wk-side { grid-area: side; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wk-chip { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); background: var(--bg); color: var(--text); font-size: 0.875rem; font-weight: 600; border-radius: 8px; padding: 4px 10px; }
+.wk-chip.right { left: auto; right: 12px; color: var(--info); }
+/* the word to follow on the left, the rep count on the right: both readable from a couple of metres away */
+.wk-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wk-word { flex: 1; min-width: 0; container-type: inline-size; }
+.wk-word .tempo-word { text-align: left; font-size: min(3.25rem, calc(140cqi / var(--len, 6))); letter-spacing: 0; }
+.wk-count { flex-shrink: 0; text-align: right; }
+.wk-count .big-num { font-size: 3.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.wk-count .big-num small { font-size: 1.5rem; color: var(--muted); }
+.wk-rest { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wk-clock { flex-shrink: 0; font-size: 3.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.wk .action-bar { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+.wk .action-bar > .btn { flex: 1 1 auto; min-height: 56px; padding: 0 12px; border-radius: 16px; }
+.wk .action-bar > .btn.primary { flex: 3 1 8.5rem; order: 9; font-size: 1.0625rem; }
 /* 3D figure: a canvas laid over the 2D one, which stays underneath for layout and as the fallback */
 .fig3 { position: relative; }
 .fig3 > svg { display: block; width: 100%; height: auto; }
 .fig3 > canvas, .fig3 > .fig-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .fig3 > canvas { background: linear-gradient(#5d749f, #34456a); }
-/* a squeezed demo keeps the figure and drops the cue line under it */
-@container (max-height: 260px) { .demo-cue { display: none; } }
+
 /* exercise name and its buttons share a line; with large text the buttons move under the name */
 .title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
-@container (max-height: 200px) { .ring-sub { display: none; } }
-.ring-box { flex: 1 1 0; min-height: 9rem; max-height: calc(15rem + 18px); padding: 14px 0 4px; container-type: size; display: flex; align-items: center; justify-content: center; }
 .scroll { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 
 .eyebrow { font-size: 0.9375rem; color: var(--muted); font-weight: 500; }
@@ -184,22 +202,12 @@ main h1:focus { outline: none; }
 .muscle-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8125rem; color: var(--muted); }
 .muscle-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 
-/* Tempo screen: one big word in the phase's colour (--pc), readable from a bench a couple of metres away */
-.tempo-focus { flex: 1 1 0; container-type: inline-size; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; border-radius: 18px; background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--pc, var(--text)) 18%, transparent), transparent 64%); }
 .tempo-word { font-family: var(--head); font-weight: 700; font-size: min(5.25rem, calc(145cqi / var(--len, 6)), 10dvh); white-space: nowrap; line-height: 1; letter-spacing: 1px; text-transform: uppercase; color: var(--pc, var(--text)); text-align: center; transition: color 0.2s; }
 .tempo-word.small-word { font-size: min(1.875rem, 8vw); white-space: normal; text-align: left; text-transform: none; letter-spacing: 0; }
-/* the tempo figure takes the room that is left, so the whole set screen fits */
-.fig-box { flex: 1 1 0; min-height: 6rem; max-height: 300px; width: 100%; container-type: size; display: flex; justify-content: center; }
-.fig-box > .tempo-fig { height: 100cqh; aspect-ratio: 260 / 292; max-width: 100%; }
-.fig-box > .tempo-fig .fig3, .fig-box > .tempo-fig .fig3 > svg { height: 100%; }
 .phase-bar { position: relative; display: flex; gap: 3px; height: 12px; }
 .phase-bar i { border-radius: 4px; transition: background 0.2s; }
 .phase-bar b { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
 .phase-labels { display: flex; gap: 3px; margin-top: 4px; font-size: 0.8125rem; color: var(--muted); }
-.tempo-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
-.tempo-stat { text-align: center; padding: 10px 8px; }
-.tempo-stat .big-num { font-size: 3rem; font-variant-numeric: tabular-nums; }
-.tempo-stat .big-num small { font-size: 1.375rem; color: var(--muted); }
 .change-card { border-color: color-mix(in srgb, var(--rest) 50%, transparent); }
 .change-card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 1.0625rem; }
 
@@ -290,7 +298,7 @@ summary.card-sum::-webkit-details-marker { display: none; }
   .side ~ .app .screen { width: 100%; max-width: 1160px; margin: 0 auto; padding: 32px 36px 40px; gap: 18px; }
   .side ~ .app .sub-tabs + .screen { padding-top: 32px; }
   /* screens with one short task stay narrow: long lines and huge buttons are harder to use */
-  .side ~ .app .screen:not(:has(.cols), .flow, .workout-today, .library, .move, .moves-page) { max-width: 620px; }
+  .side ~ .app .screen:not(:has(.cols), .player, .flow, .workout-today, .library, .move, .moves-page) { max-width: 620px; }
 
   .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
   .cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -329,7 +337,7 @@ summary.card-sum::-webkit-details-marker { display: none; }
   .workout-today > .btn.primary { order: -1; min-height: 52px; }
 
   .library > .scroll { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 12px; align-content: start; }
-  .side ~ .app .moves-grid { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 14px; }
+  .side ~ .app .moves-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
   .side ~ .app .moves-page > .card { max-width: 620px; }
   .side ~ .app .move { display: block; columns: 2; column-gap: 24px; }
   .move > * { break-inside: avoid; margin-bottom: 16px !important; }
@@ -345,3 +353,55 @@ summary.card-sum::-webkit-details-marker { display: none; }
 /* the sidebar stays put while the page beside it slides */
 ::view-transition-group(side), ::view-transition-old(side), ::view-transition-new(side) { animation: none; }
 ::view-transition-old(side) { display: none; }
+
+/* ---- tablets, and phones held sideways */
+@media (min-width: 700px) { .app { max-width: 680px; } }
+@media (orientation: landscape) and (min-width: 600px), (min-width: 960px) {
+  .app:has(.wk) { max-width: none; }
+  .wk, .wk:not(:has(.wk-top)), .wk:has(.wk-media.short) { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(0, 1.35fr) minmax(17rem, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'media top' 'media side'; gap: 10px 20px; padding-bottom: 12px; }
+  .wk:not(:has(.wk-top)) { grid-template-rows: minmax(0, 1fr); grid-template-areas: 'media side'; }
+  .wk:not(:has(.wk-media)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'side'; }
+  .wk-media { margin: 0; border-radius: 20px; }
+  .wk-side { overflow-y: auto; }
+  .wk .action-bar { padding-bottom: 0; }
+}
+/* very little height: the header gives up its padding */
+@media (max-height: 480px) {
+  .screen.player { padding-top: 8px; }
+  .screen.player .btn.icon { min-height: 40px; }
+  .wk-side { gap: 6px; }
+  .wk .action-bar > .btn { min-height: 48px; }
+}
+@media (min-width: 960px) {
+  .side ~ .app .screen.player { max-width: 1400px; padding: 20px 28px 20px; }
+  .wk-side { gap: 14px; }
+  .wk-count .big-num, .wk-word .tempo-word { font-size: 4.5rem; }
+  .wk-word .tempo-word { font-size: min(4.5rem, calc(140cqi / var(--len, 6))); }
+}
+
+/* ---- workout page: Start stays in reach, and the pictures in the list are big enough to recognise */
+.two-btns { gap: 8px; }
+.two-btns > .btn { flex: 1; padding: 0 10px; }
+.workout-today .thumb { width: 76px; height: 76px; }
+@media (max-width: 959.98px) {
+  .start-btn { position: sticky; bottom: calc(5.25rem + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 20px rgba(20, 40, 90, 0.28); }
+  .app:has(.resume-bar) .start-btn { bottom: calc(8.75rem + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 480px) { .start-btn { position: static; } }
+
+.chip.picked { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* form tips fill the side panel where there is room for them */
+.wk-cues { display: none; }
+@media (min-width: 960px) and (min-height: 620px) {
+  .wk-cues { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 0; padding: 16px 20px 16px 38px; background: var(--card); border-radius: 16px; font-size: 1.0625rem; line-height: 1.4; }
+}
+
+@media (max-height: 680px) and (max-width: 599.98px) { .wk-time { display: none; } .wk { gap: 8px; } }
+
+/* menus always fit across a phone, even with large text */
+@media (max-width: 599.98px) {
+  .tabs button { flex: 1 1 0; min-width: 0; padding-left: 0; padding-right: 0; font-size: min(0.8125rem, 3.5vw); }
+  .sub-tabs .seg button { min-width: 0; padding-left: 2px; padding-right: 2px; font-size: min(0.9375rem, 3.9vw); }
+}
+.wk .action-bar { background: var(--bg); }
+.superset-group > .tag { white-space: normal; }

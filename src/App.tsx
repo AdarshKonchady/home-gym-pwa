@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { db, DEFAULT_SETTINGS, loadSettings, patchSettings, requestPersistence } from './db'
 import { hasExercise, registerCustomExercises } from './domain/exercises'
-import { day, setCarePhase, setProgramOverrides, type ProgramOverrides } from './domain/program'
+import { day, setCarePhase, setLegLevel, setProgramOverrides, type ProgramOverrides } from './domain/program'
 import { fitToHandles, microInHandles } from './domain/setup'
 import { atPlace } from './domain/places'
 import type { Exercise, Settings } from './domain/types'
@@ -163,6 +163,7 @@ function Screens() {
   const home: Settings = settings ?? DEFAULT_SETTINGS
   const s: Settings = atPlace(home)
   setCarePhase(s.carePhase)
+  setLegLevel(s.legLevel)
 
   const startWorkout = (a: ActiveSession) => {
     setActive({ ...a, startIdx: historyIdx(), handles: s.pbMicro ?? null })

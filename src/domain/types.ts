@@ -34,6 +34,7 @@ export type DemoKey =
   | 'curl-ez' | 'curl-incline' | 'dip' | 'skull-crusher' | 'lateral-raise'
   | 'goblet-squat' | 'split-squat' | 'split-stance' | 'rdl' | 'rdl-single' | 'step-up' | 'reverse-lunge'
   | 'leg-curl' | 'leg-extension' | 'calf-raise' | 'knee-raise' | 'leg-raise' | 'floor-leg-raise'
+  | 'sit-stand' | 'glute-bridge' | 'dead-bug'
   | 'tri-iso' | 'kickback' | 'oh-extension' | 'forearm-rotation'
 
 /** Which way the palms face: up (palm toward you in the demo), down (back of the hand), or neutral (thumbs up). */
@@ -75,7 +76,12 @@ export interface Slot {
   repMin: number
   repMax: number
   restSec: number
+  /** First weight to try here when it should be lighter than the exercise's usual one. */
+  startLoad?: number
 }
+
+/** How hard the legs days are. Easy uses body weight only. */
+export type LegLevel = 'easy' | 'medium' | 'hard'
 
 export interface DayTemplate {
   id: string
@@ -119,6 +125,10 @@ export interface Settings {
   trainDays: number[]
   /** Nights the user plays foosball. */
   foosballDays: number[]
+  /** How hard the legs days are. */
+  legLevel: LegLevel
+  /** The weaker leg goes first and sets the reps for both. */
+  weakLeg?: 'left' | 'right' | null
   carePhase: CarePhase
   /** When the current care phase started (ms). */
   carePhaseSince: number | null
@@ -156,6 +166,8 @@ export interface SessionPlan {
   tooShort: boolean
   /** One-legged lifts swapped for a two-legged version of the same move to fit a short session. */
   swapped?: { from: string; to: string }[]
+  /** Level of a legs day when it was planned. */
+  level?: LegLevel
   /** Training-cycle context the plan was built for. */
   cycle?: CycleInfo
 }

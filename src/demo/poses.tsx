@@ -409,6 +409,45 @@ export const POSES: Record<DemoKey, (u: number) => Frame> = {
       back: [floor(276), shadow(240, 277, 230)],
     }
   },
+  'sit-stand': (u) => {
+    const t = lowerFirst(u)
+    const ankle: Pt = [262, 266], toe: Pt = [284, 272]
+    const hip = lerp2([252, 174], [216, 208], t)
+    const ang = lerp(88, 62, t)
+    const sh = P(hip, ang, TORSO)
+    const hand: Pt = [sh[0] + 34, sh[1] + 30]
+    return {
+      j: { sh, hip, elbow: ik(sh, hand, UARM, FARM, lower), hand, ...legsTo(hip, ankle, toe), fAnkle: [ankle[0] - 4, ankle[1]], fToe: [toe[0] - 4, toe[1]] },
+      face: faceOf(ang), farOffset: [-3, -2],
+      back: [floor(268), shadow(236, 269, 170), ...flatBench(120, 224, 226, 268)],
+    }
+  },
+  'glute-bridge': (u) => {
+    const t = liftFirst(u)
+    const sh: Pt = [168, 262]
+    const hip = P(sh, lerp(0, 24, t), TORSO)
+    const ankle: Pt = [282, 266]
+    return {
+      j: { sh, hip, elbow: P(sh, -6, UARM), hand: P(P(sh, -6, UARM), 2, FARM), knee: ik(hip, ankle, THIGH, SHIN, upper), ankle, toe: [302, 270] },
+      face: [0, -1], farOffset: [3, -3],
+      back: [floor(276), shadow(236, 277, 210)],
+    }
+  },
+  'dead-bug': (u) => {
+    // the near leg and far arm go down together while the others stay up
+    const t = lowerFirst(u)
+    const sh: Pt = [172, 262], hip = P(sh, 0, TORSO)
+    const thigh = lerp(90, 14, t), shin = lerp(0, 10, t)
+    const knee = P(hip, thigh, THIGH), ankle = P(knee, shin, SHIN)
+    const fKnee = P(hip, 90, THIGH), fAnkle = P(fKnee, 0, SHIN)
+    const fa = lerp(90, 172, t)
+    return {
+      j: { sh, hip, elbow: P(sh, 90, UARM), hand: P(sh, 90, UARM + FARM - 2), knee, ankle, toe: P(ankle, shin + 70, 14),
+        fKnee, fAnkle, fToe: P(fAnkle, 70, 14), fElbow: P(sh, fa, UARM), fHand: P(sh, fa, UARM + FARM - 2) },
+      face: [0, -1], farOffset: [3, -3],
+      back: [floor(276), shadow(240, 277, 250)],
+    }
+  },
   'leg-raise': (u) => {
     const t = liftFirst(u)
     const hand: Pt = [259, 47]

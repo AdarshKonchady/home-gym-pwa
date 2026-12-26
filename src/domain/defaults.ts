@@ -1,3 +1,4 @@
+import { isLegLevel } from './levels'
 import { APARTMENT, HOME, validPlaces } from './places'
 import type { Settings } from './types'
 
@@ -15,6 +16,8 @@ export const DEFAULT_SETTINGS: Settings = {
   placeId: HOME,
   trainDays: [1, 2, 4, 5],
   foosballDays: [],
+  legLevel: 'easy',
+  weakLeg: null,
   carePhase: 'calm',
   carePhaseSince: null,
   defaultMinutes: 30,
@@ -31,6 +34,8 @@ export function migrateSettings(saved: Partial<Settings>): Settings {
   s.trainDays = days.length === 4 ? days : DEFAULT_SETTINGS.trainDays
   s.foosballDays = [...new Set(s.foosballDays)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
   if (!['calm', 'build', 'speed', 'maintain'].includes(s.carePhase)) s.carePhase = 'calm'
+  if (!isLegLevel(s.legLevel)) s.legLevel = 'easy'
+  if (s.weakLeg !== 'left' && s.weakLeg !== 'right') s.weakLeg = null
   s.handles = Math.max(0, Math.min(2, Math.round(Number(s.handles) || 0)))
   if (!Array.isArray(s.pbHidden)) s.pbHidden = []
   // Leave one micro weight in each handle unless chosen otherwise, so only the pin moves between sets.

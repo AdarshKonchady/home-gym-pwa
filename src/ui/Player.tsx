@@ -3,7 +3,7 @@ import { calibrate } from '../domain/calibrate'
 import { effectiveLoad, formatLoad, powerblockSteps, setupHint, snapLoad, stepDown, stepUp, swapFits } from '../domain/equipment'
 import { setupChange, warmLoadOf, type SetupChange } from '../domain/setup'
 import { exercise, hasExercise } from '../domain/exercises'
-import { day, isCareDay } from '../domain/program'
+import { day, isCareDay, isLegsDay } from '../domain/program'
 import type { Settings, Slot } from '../domain/types'
 import { Demo } from '../demo/Demo'
 import { tempoOf } from '../demo/anatomy'
@@ -94,13 +94,15 @@ export function Player({ active: a, setActive, settings, view, sheet, focus }: {
   // a skip can put another exercise at the same position, so the screen starts fresh
   const key = `${a.idx}-${a.skipped?.length ?? 0}`
   return (
-    <main className="screen player" style={{ gap: 10 }}>
+    <main className="screen player" style={{ gap: 8 }}>
       <Header a={a} onClose={() => navigate(withQuery('sheet', 'end'))} onMoves={() => navigate('/workout/moves')} />
+      <div className="wk">
       {step.kind === 'work'
         ? <Work key={key} a={a} step={step} settings={settings} setActive={setActive} onDone={advance} onSkip={() => skip(step.slot.exerciseId)} />
         : step.kind === 'warmup'
           ? <Warmup key={key} a={a} step={step} settings={settings} onDone={() => advance(a)} onSkip={() => skip(step.slot.exerciseId)} />
           : <Rest key={key} a={a} step={step} settings={settings} setActive={setActive} onDone={() => advance(a)} onSkip={skip} />}
+      </div>
       {confirmEnd && (
         <>
           <div className="sheet-backdrop" onClick={() => goBack('/workout')} />
@@ -129,8 +131,8 @@ function ActionBar({ label, onClick, icon, secondary }: { label: string; onClick
   const armed = useArmed()
   return (
     <div className="action-bar">
-      {secondary && <div className="row" style={{ justifyContent: 'center', marginBottom: 10 }}>{secondary}</div>}
-      <button className="btn primary" style={{ width: '100%', opacity: armed ? 1 : 0.6, transition: 'opacity .2s' }} onClick={() => armed && onClick()} aria-disabled={!armed}>{icon}{label}</button>
+      {secondary}
+      <button className="btn primary" style={{ opacity: armed ? 1 : 0.6, transition: 'opacity .2s' }} onClick={() => armed && onClick()} aria-disabled={!armed}>{icon}{label}</button>
     </div>
   )
 }
@@ -244,6 +246,14 @@ function PhaseBar({ segs, kind, frac }: { segs: TempoSeg[]; kind: TempoKind | nu
   )
 }
 
+const isLegMove = (ex: ReturnType<typeof exercise>) => ex.primary.some((m) => m === 'quads' || m === 'glutes' || m === 'hamstrings' || m === 'calves')
+/** Which side is working: the weaker leg first when it's known. */
+function sideName(side: number, ex: ReturnType<typeof exercise>, settings: Settings): string {
+  if (!settings.weakLeg || !isLegMove(ex)) return `side ${side}`
+  const first = settings.weakLeg, second = first === 'left' ? 'right' : 'left'
+  return `${side === 1 ? first : second} leg`
+}
+
 function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSession; step: WorkStep; settings: Settings; setActive: (a: ActiveSession) => void; onDone: (a: ActiveSession) => void; onSkip: () => void }) {
   const ex = exercise(step.slot.exerciseId)
   const goal = a.goals[ex.id]?.[step.round] ?? step.slot.repMin
@@ -256,7 +266,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const gentle = settings.care && !careSession && ex.primary.includes('triceps')
   const calibrating = !deload && (a.calibrating ?? []).includes(ex.id)
   const [reps, setReps] = useState(goal)
-  const [rir, setRir] = useState(deload || hold ? 3 : gentle ? 2 : 1)
+  const [rir, setRir] = useState(deload || hold ? 3 : gentle || a.plan.level === 'easy' ? 2 : 1)
   const [swapOpen, setSwapOpen] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
   const pausedForSkip = useRef(false)
@@ -291,7 +301,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const announce = () => {
     if (press) say(`Hold. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. Press at about seventy percent for ${numberWord(goal)} seconds.`)
     else if (hold) say(`${ex.name}. ${numberWord(goal)} seconds.`)
-    else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps${sides > 1 ? ' each side' : ''}.`)
+    else say(`${ex.name.split(' (')[0]}. Set ${numberWord(step.round + 1)} of ${numberWord(step.rounds)}. ${spokenLoad(formatLoad(ex.load, settings, a.loads[ex.id]))}, ${numberWord(goal)} reps${sides > 1 ? ' each side' : ''}.${sides > 1 && settings.weakLeg && isLegMove(ex) ? ` ${settings.weakLeg} leg first.` : ''}`)
   }
   useEffect(() => {
     if (gate) say(`Change weights. ${spokenLoad(formatLoad(ex.load, settings, gate.to))}. Tap when they're set.`)
@@ -422,13 +432,13 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         : stage === 'rep' && !hold && seg && seg.sec > 1 ? `${st.beat} of ${seg.sec}` : ''
   const repLabel = hold ? (press ? `${goal} s hold` : `${goal} s`) : `${step.slot.repMin === step.slot.repMax ? step.slot.repMin : `${step.slot.repMin}–${step.slot.repMax}`} reps${ex.perSide ? ' each side' : ''}`
   const planLeft = a.plan.estimatedSec - (Date.now() - a.startedAt) / 1000
-  const workoutLeft = planLeft > 0 ? `Workout: about ${fmtClock(planLeft)} left` : `Workout: ${fmtClock(-planLeft)} past the plan`
+  const workoutLeft = planLeft > 0 ? `about ${Math.max(1, Math.round(planLeft / 60))} min to go` : `${Math.max(1, Math.round(-planLeft / 60))} min past the plan`
   const repNow = stage === 'rep' || stage === 'switch' ? st.rep : stage === 'done' ? goal : 0
   const caution = deload ? 'Deload · stop with 3–4 left' : gentle ? 'Triceps care · stop with 2+ left' : null
   const title = (toggle: TempoView | null) => (
     <div className="title-row">
       <div style={{ minWidth: 0, flex: '1 1 10rem' }}>
-        <h1 style={{ fontSize: '1.5rem' }}>{ex.name}</h1>
+        <h1 style={{ fontSize: '1.375rem' }}>{ex.name.split(' (')[0]}</h1>
         <div className="small muted" style={{ marginTop: 2 }}>Set {step.round + 1} of {step.rounds} · {hold ? repLabel : `${formatLoad(ex.load, settings, load)} · ${repLabel}`}</div>
       </div>
       <div className="row" style={{ gap: 6, flexShrink: 0, marginLeft: 'auto' }}>
@@ -445,22 +455,24 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
       {swaps.map((id) => <button key={id} className="btn" onClick={() => swap(id)}>{exercise(id).name}</button>)}
     </div>
   )
-  const demo = <Demo demo={ex.demo} ex={ex} at={hold ? undefined : st.u} detail={view === 'details' && !logging} crop={view === 'focus' && !logging} label={`Animated demo: ${ex.name}`} />
+  const demo = <Demo demo={ex.demo} ex={ex} at={hold ? undefined : st.u} detail={view === 'details' && !logging} crop={view === 'focus' || logging} label={`Animated demo: ${ex.name}`} />
 
   if (gate) {
     return (
       <>
+        <div className="wk-media">{demo}</div>
+        <div className="wk-side">
         {title(null)}
         {swapCard}
         {skipCard}
         <ChangeCard c={gate} ex={ex} settings={settings} />
-        <div className="demo fill">{demo}</div>
         {!hold && <div className="stepper">
           <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
           <div className="val" style={{ fontSize: '1.0625rem' }}>{formatLoad(ex.load, settings, load)}</div>
           <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight' || stepUp(ex.load, settings, load) <= load}>+</button>
         </div>}
         <ActionBar label="Weights set, start" icon={<IconCheck />} onClick={weightsSet} />
+        </div>
       </>
     )
   }
@@ -468,28 +480,31 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   if (!logging && view === 'focus') {
     return (
       <>
-        {title('details')}
-        {swapCard}
-        {skipCard}
-        <div className="tempo-focus" style={{ '--pc': color } as React.CSSProperties} aria-live="off">
-          <div className="tempo-word" style={{ '--len': Math.max(4, word.length) } as React.CSSProperties}>{word}</div>
-          <div className="small muted" style={{ minHeight: 18 }}>{beatLine}</div>
-          <div className="fig-box"><div className="demo tempo-fig">{demo}</div></div>
-          {!hold && <PhaseBar segs={segs} kind={stage === 'rep' ? st.kind : null} frac={st.repFrac} />}
-          <div className="tempo-stats">
-            {hold
-              ? <div className="card tempo-stat"><div className="big-num">{ready ? goal : Math.max(0, holdLeft)}</div><div className="small muted">seconds left</div></div>
-              : <div className="card tempo-stat"><div className="big-num">{repNow || '–'}<small>/{goal}</small></div><div className="small muted">Rep{sides > 1 ? ` · side ${st.side}` : ''}</div></div>}
-            <div className="card tempo-stat"><div className="big-num">{fmtClock(setSec)}</div><div className="small muted">of {fmtClock(workSec)} this set</div></div>
+        <div className="wk-media">{demo}{caution && <div className="wk-chip right">{caution}</div>}</div>
+        <div className="wk-side" style={{ '--pc': color } as React.CSSProperties}>
+          <div className="wk-now" aria-live="off">
+            <div className="wk-word">
+              <div className="tempo-word" style={{ '--len': Math.max(5, word.length) } as React.CSSProperties}>{word}</div>
+              <div className="small muted" style={{ minHeight: '1.3em' }}>{beatLine}</div>
+            </div>
+            <div className="wk-count">
+              {hold
+                ? <><div className="big-num">{ready ? goal : Math.max(0, holdLeft)}</div><div className="small muted">seconds left</div></>
+                : <><div className="big-num">{repNow || '–'}<small>/{goal}</small></div><div className="small muted">{sides > 1 ? sideName(st.side, ex, settings) : 'reps'}</div></>}
+            </div>
           </div>
-          <div className="small muted">{workoutLeft}</div>
-          {caution && <div className="small" style={{ color: 'var(--info)' }}>{caution}</div>}
+          {!hold && <PhaseBar segs={segs} kind={stage === 'rep' ? st.kind : null} frac={st.repFrac} />}
+          {title('details')}
+          {swapCard}
+          {skipCard}
+          <div className="small muted wk-time">{fmtClock(setSec)} of {fmtClock(workSec)} this set · {workoutLeft}</div>
+          <ul className="wk-cues">{ex.cues.map((c) => <li key={c}>{c}</li>)}</ul>
+          {paused
+            ? <ActionBar label="Resume" icon={<IconPlay />} onClick={resume} secondary={<button className="btn" onClick={restart}>Restart</button>} />
+            : ready
+              ? <ActionBar label="Start now" onClick={startNow} secondary={pauseBtn()} />
+              : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} secondary={<>{pauseBtn()}<button className="btn" onClick={restart} aria-label="Restart this set">Restart</button></>} />}
         </div>
-        {paused
-          ? <ActionBar label="Resume" icon={<IconPlay />} onClick={resume} secondary={<button className="btn" style={{ flex: 1 }} onClick={restart}>Restart set</button>} />
-          : ready
-            ? <ActionBar label="Start now" onClick={startNow} secondary={pauseBtn({ flex: 1 })} />
-            : <ActionBar label="Done early" icon={<IconCheck />} onClick={stopEarly} secondary={<>{pauseBtn({ flex: 1 })}<button className="btn" style={{ flex: 1 }} onClick={restart}>Restart set</button></>} />}
       </>
     )
   }
@@ -497,14 +512,13 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
   const progress = Math.min(100, (setSec / workSec) * 100)
   return (
     <>
-      <div className="demo fill">
+      <div className={`wk-media${logging ? ' short' : ''}`}>
         {demo}
-        <div className="small muted" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', borderRadius: 6, padding: '3px 8px' }}>{repLabel}</div>
-        {deload && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Deload · stop with 3–4 left</div>}
-        {gentle && <div className="small" style={{ position: 'absolute', right: 10, bottom: 46, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Triceps care · stop with 2+ left</div>}
-        {calibrating && <div className="small" style={{ position: 'absolute', right: 10, top: 10, background: 'var(--bg)', color: 'var(--rest)', borderRadius: 6, padding: '3px 8px' }}>First sessions · weight adjusts between sets</div>}
+        {caution && <div className="wk-chip right">{caution}</div>}
       </div>
+      <div className="wk-side">
       {title(logging ? null : 'focus')}
+      {calibrating && ex.load !== 'bodyweight' && <div className="small muted">First sessions: the weight adjusts between sets.</div>}
       {swapCard}
       {skipCard}
 
@@ -521,7 +535,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         })}
       </div>
 
-      <div className="card between" style={{ gap: 12, '--pc': color } as React.CSSProperties}>
+      {!logging && <div className="card between" style={{ gap: 12, '--pc': color } as React.CSSProperties}>
         <div className="ring" style={{ width: 'min(6.5rem, 25vw)', height: 'min(6.5rem, 25vw)', background: `conic-gradient(var(--accent) 0 ${progress}%, var(--line) 0 100%)` }}>
           <div style={{ width: 'calc(100% - 0.75rem)', height: 'calc(100% - 0.75rem)' }}>
             <div className="big-num clock" style={{ fontSize: hold && !ready && !logging ? 'min(2.25rem, 9vw)' : 'min(1.75rem, 7vw)' }}>{hold && !ready && !logging ? Math.max(0, holdLeft) : fmtClock(setSec)}</div>
@@ -531,7 +545,7 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="tempo-word small-word">{logging ? (stage === 'done' ? 'Done' : 'Stopped') : word}</div>
           <div style={{ fontFamily: 'var(--head)', fontSize: '1.125rem', fontWeight: 700, marginTop: 2 }}>
-            {hold ? (press ? `Hold ${goal} s at about 70%` : `${goal} s at an easy pace`) : <>Rep {repNow || '–'} <span className="muted" style={{ fontSize: '0.9375rem' }}>of {goal}{sides > 1 ? ` · side ${st.side}` : ''}</span></>}
+            {hold ? (press ? `Hold ${goal} s at about 70%` : `${goal} s at an easy pace`) : <>Rep {repNow || '–'} <span className="muted" style={{ fontSize: '0.9375rem' }}>of {goal}{sides > 1 ? ` · ${sideName(st.side, ex, settings)}` : ''}</span></>}
           </div>
           {!logging && <div className="small muted" style={{ marginTop: 2 }}>{beatLine || (fast ? 'Fast and light' : 'Tempo 3-1-1')}</div>}
         </div>
@@ -541,20 +555,20 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
             ? <button className="chip" onClick={startNow} style={{ fontWeight: 600 }}>Start now</button>
             : <button className="chip" onClick={restart} style={{ fontWeight: 600 }} aria-label="Restart the set timer">Restart</button>}
         </div>
-      </div>
+      </div>}
 
-      {!hold && <div className="between">
+      {!hold && ex.load !== 'bodyweight' && <div className="between">
         <div className="stepper" style={{ flex: 1 }}>
-          <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={ex.load === 'bodyweight' || stepDown(ex.load, settings, load) >= load}>−</button>
+          <button onClick={() => setLoad(stepDown(ex.load, settings, load))} aria-label="Lighter" disabled={stepDown(ex.load, settings, load) >= load}>−</button>
           <div className="val" style={{ fontSize: '1.0625rem' }}>{formatLoad(ex.load, settings, load)}</div>
-          <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={ex.load === 'bodyweight' || stepUp(ex.load, settings, load) <= load}>+</button>
+          <button onClick={() => setLoad(stepUp(ex.load, settings, load))} aria-label="Heavier" disabled={stepUp(ex.load, settings, load) <= load}>+</button>
         </div>
       </div>}
       {ex.load === 'bodyweight-plus' && load > 0 && <div className="card tight small" style={{ color: 'var(--info)' }}>{setupHint(ex.load, settings, load, ex)}.</div>}
 
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div style={{ flex: 1 }}>
-          <div className="small muted" style={{ marginBottom: 6 }}>{hold ? (press ? 'Seconds held' : 'Seconds') : 'Reps'}</div>
+          <div className="small muted" style={{ marginBottom: 6 }}>{hold ? (press ? 'Seconds held' : 'Seconds') : sides > 1 && isLegMove(ex) ? 'Reps, weaker leg' : 'Reps'}</div>
           <div className="stepper">
             <button onClick={() => setReps((r) => Math.max(0, r - (hold ? 5 : 1)))} aria-label={hold ? 'Fewer seconds' : 'Fewer reps'}>−</button>
             <span className="val">{reps}</span>
@@ -569,7 +583,8 @@ function Work({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
         </div>}
       </div>
 
-      <ActionBar label={logging ? 'Log set' : 'Set done'} icon={<IconCheck />} onClick={logSet} />
+      <ActionBar label={logging ? 'Log set' : 'Set done'} icon={<IconCheck />} onClick={logSet} secondary={logging ? <button className="btn" onClick={restart} aria-label="Do this set again">Restart</button> : undefined} />
+      </div>
     </>
   )
 }
@@ -619,13 +634,14 @@ function Warmup({ a, step, settings, onDone, onSkip }: { a: ActiveSession; step:
   }, [])
   return (
     <>
-      <div className="demo fill">
+      <div className="wk-media">
         <Demo demo={ex.demo} ex={ex} detail label={`Animated demo: ${ex.name}`} />
-        <div className="small" style={{ position: 'absolute', left: 10, top: 10, background: 'var(--bg)', color: 'var(--info)', borderRadius: 6, padding: '3px 8px' }}>Warm-up {step.index + 1} of {step.of}</div>
+        <div className="wk-chip">Warm-up {step.index + 1} of {step.of}</div>
       </div>
+      <div className="wk-side">
       <div className="between">
         <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontSize: '1.625rem' }}>{ex.name}</h1>
+          <h1 style={{ fontSize: '1.375rem' }}>{ex.name.split(' (')[0]}</h1>
           <div className="small muted" style={{ marginTop: 2 }}>Easy, crisp reps to groove the movement. Not logged.</div>
         </div>
         <button className="chip" style={{ flexShrink: 0 }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${ex.name}`}>Skip</button>
@@ -639,6 +655,7 @@ function Warmup({ a, step, settings, onDone, onSkip }: { a: ActiveSession; step:
       </div>
       {change ? <ChangeCard c={change} ex={ex} settings={settings} /> : <div className="card small muted">{setupHint(ex.load, settings, load, ex)}</div>}
       <ActionBar label="Warm-up done" icon={<IconCheck />} onClick={onDone} />
+      </div>
     </>
   )
 }
@@ -691,46 +708,47 @@ function Rest({ a, step, settings, setActive, onDone, onSkip }: { a: ActiveSessi
     : setActive({ ...a, restEndsAt: ms < 0 ? Math.max(Date.now(), endsAt + ms) : endsAt + ms })
 
   const nex = nw ? exercise(nw.slot.exerciseId) : null
-  const shortName = nexName.replace(/^(Flat |Seated |One-arm |Chest-supported |Standing |Single-leg )/, '')
-  const label = step.reason === 'switch' ? `Go to ${shortName}` : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : step.reason === 'walk' ? 'Treadmill walk' : 'Rest'
+  const label = step.reason === 'switch' ? 'Switch exercise' : step.reason === 'transition' ? 'Next exercise' : step.reason === 'warmup' ? 'Warm-up rest' : step.reason === 'walk' ? 'Treadmill walk' : 'Rest'
   const pairRest = nw ? a.plan.blocks[nw.block]?.restSec : undefined
   const nextLoad = nw && nex ? (nw.kind === 'warmup' ? warmLoad(a, nw, settings) : a.loads[nex.id]) : 0
   const nextReps = nw && nex ? (nw.kind === 'warmup' ? nw.reps : a.goals[nex.id]?.[nw.round] ?? nw.slot.repMin) : 0
   return (
     <>
-      {a.notice && <div className="card small" role="status" style={{ borderColor: 'color-mix(in srgb, var(--rest) 50%, transparent)', color: 'var(--rest)' }}>{a.notice}</div>}
-      {last && <LoggedSet a={a} setActive={setActive} settings={settings} />}
-      <div className="ring-box">
-        <div className="ring" style={{ width: 'min(15rem, 100cqw, 100cqh)', height: 'min(15rem, 100cqw, 100cqh)', background: `conic-gradient(var(--rest) 0 ${(left / total) * 100}%, var(--line) 0 100%)` }}>
-          <div style={{ width: 'calc(100% - 1.5rem)', height: 'calc(100% - 1.5rem)', background: 'var(--bg)' }}>
-            <div className="muted" style={{ fontSize: 'min(0.9375rem, 7cqh)', textAlign: 'center', padding: '0 16px' }}>{paused ? `${label} · paused` : label}</div>
-            <div className="big-num clock" style={{ fontSize: 'min(4rem, 19vw, 26cqh)', letterSpacing: -1 }}>{fmtClock(left)}</div>
-            <div className="muted ring-sub" style={{ fontSize: 'min(0.9375rem, 7cqh)', textAlign: 'center', padding: '0 18px' }}>{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
+      <div className="wk-top">
+        <div className="wk-rest">
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>{paused ? `${label} · paused` : label}</div>
+            <div className="small muted">{step.reason === 'switch' ? `Superset: full ${fmtClock(pairRest ?? 120)} rest after both` : step.reason === 'walk' ? 'Brisk pace, slight incline' : `of ${fmtClock(step.sec)} · beeps at 0:03`}</div>
           </div>
+          <div className="big-num clock wk-clock">{fmtClock(left)}</div>
         </div>
+        <div className="bar-track" aria-hidden="true"><div className="bar-fill" style={{ width: `${(left / total) * 100}%`, background: 'var(--rest)' }} /></div>
+        {a.notice && <div className="card tight small" role="status" style={{ borderColor: 'color-mix(in srgb, var(--rest) 50%, transparent)', color: 'var(--rest)' }}>{a.notice}</div>}
       </div>
-      {nw && nex && (
-        <>
-          <div className="section-label">Up next</div>
-          <div className="card ex-row">
-            <div className="thumb"><Demo demo={nex.demo} ex={nex} still={0.35} label="" crop /></div>
-            <div style={{ flex: 1 }}>
-              <div className="name">{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1}`} · {nex.name}</div>
-              <div className="sub">{formatLoad(nex.load, settings, nextLoad)} × {nextReps}{nextChange ? '' : ` · ${setupHint(nex.load, settings, nextLoad, nex)}`}</div>
-              {!nextChange && <div className="small muted" style={{ marginTop: 2 }}>Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>}
+      {nw && nex && <div className="wk-media"><Demo demo={nex.demo} ex={nex} crop label={`Next: ${nex.name}`} /><div className="wk-chip">Up next</div></div>}
+      <div className="wk-side">
+        {nw && nex && (
+          <>
+            <div className="title-row">
+              <div style={{ minWidth: 0, flex: '1 1 10rem' }}>
+                <h1 style={{ fontSize: '1.375rem' }}>{nex.name.split(' (')[0]}</h1>
+                <div className="small muted" style={{ marginTop: 2 }}>{nw.kind === 'warmup' ? `Warm-up ${nw.index + 1}` : `Set ${nw.round + 1} of ${nw.rounds}`} · {nex.load === 'bodyweight' ? `${nextReps}${nex.hold ? ' s' : ' reps'}` : `${formatLoad(nex.load, settings, nextLoad)} × ${nextReps}`}{nex.perSide ? ' each side' : ''}</div>
+              </div>
+              <button className="chip" style={{ flexShrink: 0 }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${nex.name}`}>Skip</button>
             </div>
-            <button className="chip" style={{ flexShrink: 0, alignSelf: 'center' }} onClick={() => setSkipOpen((x) => !x)} aria-expanded={skipOpen} aria-label={`Skip ${nex.name}`}>Skip</button>
-          </div>
-          {skipOpen && <SkipCard a={a} id={nex.id} onSkip={() => onSkip(nex.id)} onKeep={() => setSkipOpen(false)} />}
-          {nextChange && <ChangeCard c={nextChange} ex={nex} settings={settings} />}
-        </>
-      )}
-      <ActionBar label={step.reason === 'switch' ? `Start ${shortName} now` : step.reason === 'walk' ? 'Done walking' : 'Skip rest'} onClick={() => { finished.current = true; onDone() }}
-        secondary={<>
-          {step.reason !== 'switch' && <button className="btn" style={{ flex: 1 }} onClick={() => shift(-15000)} aria-label="15 seconds less rest">−15 s</button>}
-          <button className="btn" style={{ flex: 1 }} onClick={paused ? resumeRest : pauseRest} aria-label={paused ? 'Resume the rest timer' : 'Pause the rest timer'}>{paused ? 'Resume' : 'Pause'}</button>
-          {step.reason !== 'switch' && <button className="btn" style={{ flex: 1 }} onClick={() => shift(30000)} aria-label="30 seconds more rest">+30 s</button>}
-        </>} />
+            {skipOpen && <SkipCard a={a} id={nex.id} onSkip={() => onSkip(nex.id)} onKeep={() => setSkipOpen(false)} />}
+            {nextChange ? <ChangeCard c={nextChange} ex={nex} settings={settings} /> : <div className="small muted">Tip: {nex.cues[2] ?? nex.cues[0] ?? 'Breathe and get ready.'}</div>}
+          </>
+        )}
+        {nex && <ul className="wk-cues">{nex.cues.map((c) => <li key={c}>{c}</li>)}</ul>}
+        {last && <LoggedSet a={a} setActive={setActive} settings={settings} />}
+        <ActionBar label={step.reason === 'switch' ? 'Start now' : step.reason === 'walk' ? 'Done walking' : 'Skip rest'} onClick={() => { finished.current = true; onDone() }}
+          secondary={<>
+            {step.reason !== 'switch' && <button className="btn" onClick={() => shift(-15000)} aria-label="15 seconds less rest">−15 s</button>}
+            <button className="btn" onClick={paused ? resumeRest : pauseRest} aria-label={paused ? 'Resume the rest timer' : 'Pause the rest timer'}>{paused ? 'Resume' : 'Pause'}</button>
+            {step.reason !== 'switch' && <button className="btn" onClick={() => shift(30000)} aria-label="30 seconds more rest">+30 s</button>}
+          </>} />
+      </div>
     </>
   )
 }
@@ -776,6 +794,11 @@ function Summary({ a, settings, onDone }: { a: ActiveSession; settings: Settings
           </div>
           {painNote && <div className="small" style={{ color: pain! <= 3 ? 'var(--accent)' : 'var(--rest)' }}>{painNote}</div>}
           {a.plan.dayId === 'care-triceps' && <div className="small muted">Tomorrow morning, Today asks how the elbow feels. Soreness that shows up overnight counts too.</div>}
+        </div>
+      )}
+      {isLegsDay(a.plan.dayId) && (
+        <div className="card good">
+          <strong>Cool down first.</strong> Walk slowly for 3–5 minutes, then sit and drink some water. Stopping suddenly after legs can make you lightheaded.
         </div>
       )}
       {!!a.skipped?.length && (
